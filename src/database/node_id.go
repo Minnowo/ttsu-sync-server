@@ -1,7 +1,8 @@
-package db
+package database
 
 import (
 	"crypto/rand"
+	"database/sql/driver"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -39,6 +40,29 @@ func (id *NodeID) UnmarshalJSON(data []byte) error {
 	}
 
 	copy(id[:], decoded[:])
+
+	return nil
+}
+
+// Value implements driver.Valuer, storing the NodeID as a raw BLOB.
+func (id NodeID) Value() (driver.Value, error) {
+	return id[:], nil
+}
+
+// Scan implements sql.Scanner, reading a raw BLOB into the NodeID.
+func (id *NodeID) Scan(src any) error {
+
+	b, ok := src.([]byte)
+
+	if !ok {
+		return fmt.Errorf("NodeID: cannot scan type %T", src)
+	}
+
+	if len(b) != NodeIDSize {
+		return fmt.Errorf("NodeID: expected %d bytes, got %d", NodeIDSize, len(b))
+	}
+
+	copy(id[:], b)
 
 	return nil
 }

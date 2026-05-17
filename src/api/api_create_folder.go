@@ -3,7 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
-	"ttsu-server/src/db"
+	"ttsu-server/src/database"
 
 	"github.com/rs/zerolog/log"
 )
@@ -28,18 +28,18 @@ func (this *TsuApi) CreateFolder(w http.ResponseWriter, r *http.Request) {
 
 	log.Debug().Interface("payload", payload).Msg("attempting to create a new folder")
 
-	parentId, err := db.StringToNodeID(payload.Parent)
+	parentId, err := database.StringToNodeID(payload.Parent)
 
 	if err != nil {
 		Done(w, http.StatusBadRequest, "Invalid parent ID.")
 		return
 	}
 
-	var node db.TsuNodeData
+	var node database.TsuNodeData
 
 	if err := this.Db.ReadNodeByName(parentId, payload.Name, &node); err != nil {
 
-		if err != db.ErrNodeNotFound {
+		if err != database.ErrNodeNotFound {
 			Done(w, http.StatusInternalServerError, "Unknown error while creating folder node.")
 			return
 		}

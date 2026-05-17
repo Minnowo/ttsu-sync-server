@@ -2,10 +2,10 @@ package api
 
 import (
 	"sync"
-	"ttsu-server/src/db"
+	"ttsu-server/src/database"
 )
 
 type TsuApi struct {
 	sync.Mutex
-	Db db.TsuDB
+	Db database.TsuDB
 }

@@ -1,0 +1,26 @@
+package database
+
+import "time"
+
+// VersionTable is the TTSU_VERSION table.
+type VersionTable struct {
+	Version Version `db:"version"`
+}
+
+// UserTable is the TTSU_USER table.
+type UserTable struct {
+	ID       int64     `db:"id"`
+	Name     string    `db:"name"`
+	Password []byte    `db:"password"`
+	Created  time.Time `db:"created"`
+}
+
+// NodeTable is the TTSU_NODES table.
+type NodeTable struct {
+	ID       int64  `db:"id"`
+	UserID   int64  `db:"user_id"`
+	ParentID *int64 `db:"parent_id"`
+	Name     string `db:"name"`
+	Path     string `db:"path"`
+	UUID     NodeID `db:"uuid"`
+}

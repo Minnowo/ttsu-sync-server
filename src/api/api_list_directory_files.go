@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 	"sort"
-	"ttsu-server/src/db"
+	"ttsu-server/src/database"
 
 	"github.com/gorilla/mux"
 	"github.com/rs/zerolog/log"
@@ -20,7 +20,7 @@ func (this *TsuApi) ListDirectoryFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	nodeId, err := db.StringToNodeID(folderId)
+	nodeId, err := database.StringToNodeID(folderId)
 
 	if err != nil {
 		Done(w, http.StatusBadRequest, "Invalid file ID.")
@@ -39,7 +39,7 @@ func (this *TsuApi) ListDirectoryFiles(w http.ResponseWriter, r *http.Request) {
 
 		WriteJson(w, children)
 
-	case db.ErrNodeNotFound:
+	case database.ErrNodeNotFound:
 		NotFound(w)
 
 	default:

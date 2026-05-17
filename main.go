@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"os"
@@ -8,7 +9,8 @@ import (
 
 	"ttsu-server/src/api"
 	"ttsu-server/src/config"
-	"ttsu-server/src/db"
+	"ttsu-server/src/database"
+	"ttsu-server/src/database/sqlite"
 
 	"github.com/gorilla/mux"
 	"github.com/rs/zerolog/log"
@@ -38,6 +40,20 @@ func main() {
 		MaxHeaderBytes: 2 * 1024,
 	}
 
+	db, err := sqlite.OpenSqliteDatabase(context.Background(), "metadata.sqlite")
+
+	if err != nil {
+		log.Fatal().Err(err).Msg("Could not open database")
+		return
+	} else {
+		defer db.Close()
+	}
+
+	if err := db.Migrate(context.Background()); err != nil {
+		log.Fatal().Err(err).Msg("Could not open database")
+		return
+	}
+
 	boltDb, err := bolt.Open("metadata.db", 0600, nil)
 
 	if err != nil {
@@ -47,7 +63,7 @@ func main() {
 		defer boltDb.Close()
 	}
 
-	tsuDB, err := db.NewTsuDB(boltDb)
+	tsuDB, err := database.NewTsuDB(boltDb)
 
 	if err != nil {
 		log.Fatal().Err(err).Msg("Could not open bolt")

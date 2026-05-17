@@ -1,4 +1,4 @@
-package db
+package database
 
 type TsuNodeData struct {
 	ID     NodeID `json:"id"`

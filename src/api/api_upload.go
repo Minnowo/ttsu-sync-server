@@ -11,7 +11,7 @@ import (
 	"path"
 	"strings"
 	"ttsu-server/src/config"
-	"ttsu-server/src/db"
+	"ttsu-server/src/database"
 )
 
 func (this *TsuApi) UploadFile(w http.ResponseWriter, r *http.Request) {
@@ -24,7 +24,7 @@ func (this *TsuApi) UploadFile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var err error
-	var nodeId db.NodeID
+	var nodeId database.NodeID
 	var fileName string
 	var isExistingFile bool
 
@@ -49,12 +49,12 @@ func (this *TsuApi) UploadFile(w http.ResponseWriter, r *http.Request) {
 	if len(fileID) == 1 {
 
 		isExistingFile = true
-		nodeId, err = db.StringToNodeID(fileID[0])
+		nodeId, err = database.StringToNodeID(fileID[0])
 
 	} else if len(parentID) == 1 {
 
 		isExistingFile = false
-		nodeId, err = db.StringToNodeID(parentID[0])
+		nodeId, err = database.StringToNodeID(parentID[0])
 
 	} else {
 
@@ -74,11 +74,11 @@ func (this *TsuApi) UploadFile(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (this *TsuApi) doUpdateExistingFile(w http.ResponseWriter, existingFileID db.NodeID, name string, form *multipart.Form) {
+func (this *TsuApi) doUpdateExistingFile(w http.ResponseWriter, existingFileID database.NodeID, name string, form *multipart.Form) {
 
-	var fileCpy db.TsuNodeData
+	var fileCpy database.TsuNodeData
 
-	err := this.Db.WithNode(existingFileID, func(node *db.TsuNodeData) error {
+	err := this.Db.WithNode(existingFileID, func(node *database.TsuNodeData) error {
 
 		node.Name = name
 		fileCpy = *node
@@ -96,7 +96,7 @@ func (this *TsuApi) doUpdateExistingFile(w http.ResponseWriter, existingFileID d
 	})
 
 	if err != nil {
-		if err == db.ErrNodeNotFound {
+		if err == database.ErrNodeNotFound {
 			Done(w, http.StatusNotFound, "Node with this ID does not exist")
 		} else {
 			Done(w, http.StatusInternalServerError, "Unknown error while uploading file")
@@ -107,7 +107,7 @@ func (this *TsuApi) doUpdateExistingFile(w http.ResponseWriter, existingFileID d
 	WriteJson(w, fileCpy)
 }
 
-func (this *TsuApi) doUploadNewFile(w http.ResponseWriter, newFileParentID db.NodeID, name string, form *multipart.Form) {
+func (this *TsuApi) doUploadNewFile(w http.ResponseWriter, newFileParentID database.NodeID, name string, form *multipart.Form) {
 
 	data := form.File["data"]
 
@@ -123,7 +123,7 @@ func (this *TsuApi) doUploadNewFile(w http.ResponseWriter, newFileParentID db.No
 		return
 	}
 
-	newFile := db.TsuNodeData{
+	newFile := database.TsuNodeData{
 		Parent: newFileParentID,
 		Name:   name,
 		Path:   filePath,

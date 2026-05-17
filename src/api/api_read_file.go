@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 	"os"
-	"ttsu-server/src/db"
+	"ttsu-server/src/database"
 
 	"github.com/gorilla/mux"
 	"github.com/rs/zerolog/log"
@@ -20,14 +20,14 @@ func (this *TsuApi) ReadFileData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	nodeId, err := db.StringToNodeID(fileId)
+	nodeId, err := database.StringToNodeID(fileId)
 
 	if err != nil {
 		Done(w, http.StatusBadRequest, "Invalid file ID.")
 		return
 	}
 
-	var node db.TsuNodeData
+	var node database.TsuNodeData
 
 	switch this.Db.ReadNode(nodeId, &node) {
 
@@ -39,7 +39,7 @@ func (this *TsuApi) ReadFileData(w http.ResponseWriter, r *http.Request) {
 			w.Write(data)
 		}
 
-	case db.ErrNodeNotFound:
+	case database.ErrNodeNotFound:
 		NotFound(w)
 
 	default:

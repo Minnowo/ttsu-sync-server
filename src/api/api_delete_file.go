@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 	"os"
-	"ttsu-server/src/db"
+	"ttsu-server/src/database"
 
 	"github.com/gorilla/mux"
 )
@@ -19,7 +19,7 @@ func (this *TsuApi) DeletePath(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	nodeId, err := db.StringToNodeID(idToDelete)
+	nodeId, err := database.StringToNodeID(idToDelete)
 
 	if err != nil {
 		Done(w, http.StatusBadRequest, "Invalid ID.")
