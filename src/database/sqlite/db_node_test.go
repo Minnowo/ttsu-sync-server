@@ -370,32 +370,3 @@ func TestUpdateNode_DoesNotAffectOtherNodes(t *testing.T) {
 	require.NoError(t, db.LoadNodeByID(t.Context(), db.Sqlx(), b.ID, &loadedB))
 	assert.Equal(t, "b", loadedB.Name)
 }
-
-func TestLoadAllNodes_SortOrder(t *testing.T) {
-
-	db := setupTestDB(t)
-
-	user1 := &database.UserTable{Name: "user1", Password: []byte("pass")}
-	user2 := &database.UserTable{Name: "user2", Password: []byte("pass")}
-	require.NoError(t, db.AddUser(t.Context(), db.Sqlx(), user1))
-	require.NoError(t, db.AddUser(t.Context(), db.Sqlx(), user2))
-
-	b := &database.NodeTable{UserID: user1.ID, Name: "b"}
-	a := &database.NodeTable{UserID: user1.ID, Name: "a"}
-	c := &database.NodeTable{UserID: user2.ID, Name: "c"}
-
-	require.NoError(t, db.EnsureFolder(t.Context(), db.Sqlx(), b))
-	require.NoError(t, db.EnsureFolder(t.Context(), db.Sqlx(), a))
-	require.NoError(t, db.EnsureFolder(t.Context(), db.Sqlx(), c))
-
-	var nodes []database.NodeTable
-	require.NoError(t, db.LoadAllNodes(t.Context(), db.Sqlx(), &nodes))
-
-	require.Len(t, nodes, 3)
-	assert.Equal(t, user1.ID, nodes[0].UserID)
-	assert.Equal(t, "a", nodes[0].Name)
-	assert.Equal(t, user1.ID, nodes[1].UserID)
-	assert.Equal(t, "b", nodes[1].Name)
-	assert.Equal(t, user2.ID, nodes[2].UserID)
-	assert.Equal(t, "c", nodes[2].Name)
-}

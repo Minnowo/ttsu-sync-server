@@ -1,0 +1,18 @@
+{
+    "name": "ttsu-sync-server-ui",
+    "version": "1.0.0",
+    "private": true,
+    "scripts": {
+        "format": "prettier . -w",
+        "build": "npm run build:main",
+        "build:main": "esbuild src/index.ts --bundle --minify --sourcemap --outfile=../static/js/ttsu.js --format=iife",
+        "watch": "esbuild src/index.ts --bundle --sourcemap --outfile=../static/js/ttsu.js --format=iife --watch"
+    },
+    "devDependencies": {
+        "esbuild": "^0.28.0",
+        "typescript": "^6.0.0"
+    },
+    "dependencies": {
+        "prettier": "^3.8.3"
+    }
+}

@@ -10,6 +10,7 @@ import (
 
 var sqliteUpMigrations = []database.Migration{
 	database.NewMigration(database.VERSION_NONE, 1, migrateNoneTo1),
+	database.NewMigration(1, 2, migrate1To2),
 }
 
 func GetMigrationMaxVersion() database.Version {
@@ -107,5 +108,29 @@ func migrateNoneTo1(ctx context.Context, db database.DB, toVersion database.Vers
 		)
 
 		return err
+	})
+}
+
+func migrate1To2(ctx context.Context, db database.DB, toVersion database.Version, migrateUp bool) error {
+
+	return db.Transact(ctx, func(ctx context.Context, db sqlx.Queryable) error {
+
+		_, err := db.Exec(`
+			-- API keys for reader authentication
+			CREATE TABLE TTSU_USER_KEY (
+				USER_ID   INTEGER NOT NULL,
+				TOKEN     BLOB PRIMARY KEY NOT NULL,
+				CREATED   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				FOREIGN KEY (USER_ID) REFERENCES TTSU_USER(ID)
+			);
+
+			CREATE INDEX IDX_TTSU_USERKEY_ID ON TTSU_USER_KEY(USER_ID, TOKEN);
+		`)
+
+		if err != nil {
+			return err
+		}
+
+		return SetVersion(ctx, db, toVersion)
 	})
 }

@@ -30,3 +30,11 @@ func (db *SqliteDatabase) LoadUserByID(ctx context.Context, tx sqlx.Queryable, i
 		id,
 	)
 }
+
+func (db *SqliteDatabase) LoadUserByName(ctx context.Context, tx sqlx.Queryable, name string, user *database.UserTable) error {
+
+	return tx.GetContext(ctx, user,
+		`SELECT ID, NAME, PASSWORD, CREATED FROM TTSU_USER WHERE NAME = ?`,
+		name,
+	)
+}

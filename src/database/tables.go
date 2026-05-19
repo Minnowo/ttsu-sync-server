@@ -23,3 +23,10 @@ type NodeTable struct {
 	Name     string `db:"name" json:"name"`
 	Path     string `db:"path" json:"path"`
 }
+
+// UserKeyTable is the TTSU_USER_KEY table.
+type UserKeyTable struct {
+	ID      int64     `db:"id"`
+	Token   []byte    `db:"token"`
+	Created time.Time `db:"created"`
+}

@@ -75,6 +75,16 @@ type DB interface {
 
 	// UpdateNode updates the NAME and PATH of the node with the given ID.
 	UpdateNode(ctx context.Context, tx sqlx.Queryable, node *NodeTable) error
+
+	// LoadUserByName loads the user with the given name into user.
+	// Returns an error if there are no rows found.
+	LoadUserByName(ctx context.Context, tx sqlx.Queryable, name string, user *UserTable) error
+
+	// AddUserKey inserts a new API key for the given user.
+	AddUserKey(ctx context.Context, tx sqlx.Queryable, key *UserKeyTable) error
+
+	// HasUserKey reports whether the given token belongs to the given user.
+	HasUserKey(ctx context.Context, tx sqlx.Queryable, userID int64, token []byte) (bool, error)
 }
 
 type SQLxDB struct {
