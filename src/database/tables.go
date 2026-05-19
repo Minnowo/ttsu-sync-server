@@ -17,10 +17,9 @@ type UserTable struct {
 
 // NodeTable is the TTSU_NODES table.
 type NodeTable struct {
-	ID       int64  `db:"id"`
-	UserID   int64  `db:"user_id"`
-	ParentID *int64 `db:"parent_id"`
-	Name     string `db:"name"`
-	Path     string `db:"path"`
-	UUID     NodeID `db:"uuid"`
+	ID       int64  `db:"id" json:"id"`
+	UserID   int64  `db:"user_id" json:"userId"`
+	ParentID *int64 `db:"parent_id" json:"parentId"`
+	Name     string `db:"name" json:"name"`
+	Path     string `db:"path" json:"path"`
 }

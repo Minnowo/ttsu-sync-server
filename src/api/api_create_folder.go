@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"ttsu-server/src/database"
 
 	"github.com/rs/zerolog/log"
@@ -32,7 +33,7 @@ func (this *TsuApi) CreateFolder(w http.ResponseWriter, r *http.Request) {
 
 	log.Debug().Interface("payload", payload).Msg("attempting to create a new folder")
 
-	parentUUID, err := database.StringToNodeID(payload.Parent)
+	parentID, err := database.StringToNodeID(payload.Parent)
 
 	if err != nil {
 		Done(w, http.StatusBadRequest, "invalid parent ID")
@@ -46,12 +47,13 @@ func (this *TsuApi) CreateFolder(w http.ResponseWriter, r *http.Request) {
 
 	err = this.SqliteDb.Transact(r.Context(), func(ctx context.Context, tx sqlx.Queryable) error {
 
-		// root UUID (all zeros) maps to a NULL parent in sqlite
-		if parentUUID != database.GetRootID() {
+		log.Info().Int64("parent", parentID).Msg("checking for parent exists")
+		// root ID (all zeros) maps to a NULL parent in sqlite
+		if parentID != database.RootNodeID {
 
 			var parent database.NodeTable
 
-			if err := this.SqliteDb.LoadNodeByUUID(ctx, tx, parentUUID, &parent); err != nil {
+			if err := this.SqliteDb.LoadNodeByID(ctx, tx, parentID, &parent); err != nil {
 				return err
 			}
 
@@ -67,9 +69,10 @@ func (this *TsuApi) CreateFolder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
+		log.Error().Err(err).Msg("database error while creating folder")
 		Done(w, http.StatusInternalServerError, "failed to create folder")
 		return
 	}
 
-	WriteJson(w, CreateFolderResponse{FolderID: node.UUID.String()})
+	WriteJson(w, CreateFolderResponse{FolderID: strconv.FormatInt(node.ID, 10)})
 }

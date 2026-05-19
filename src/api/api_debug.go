@@ -18,7 +18,7 @@ func (this *TsuApi) Debug(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 
-	fmt.Fprintf(w, "%-6s  %-8s  %-10s  %-32s  %-30s  %s\n", "ID", "USER_ID", "PARENT_ID", "UUID", "NAME", "PATH")
+	fmt.Fprintf(w, "%-8s  %-8s  %-10s  %-64s  %s\n", "USER_ID", "ID", "PARENT_ID", "NAME", "PATH")
 	fmt.Fprintf(w, "%s\n", strings.Repeat("-", 96))
 
 	for _, node := range nodes {
@@ -26,6 +26,6 @@ func (this *TsuApi) Debug(w http.ResponseWriter, r *http.Request) {
 		if node.ParentID != nil {
 			parentID = fmt.Sprintf("%d", *node.ParentID)
 		}
-		fmt.Fprintf(w, "%-6d  %-8d  %-10s  %-32s  %-30s  %s\n", node.ID, node.UserID, parentID, node.UUID, node.Name, node.Path)
+		fmt.Fprintf(w, "%-8d  %-8d  %-10s  %-64s  %s\n", node.UserID, node.ID, parentID, node.Name, node.Path)
 	}
 }

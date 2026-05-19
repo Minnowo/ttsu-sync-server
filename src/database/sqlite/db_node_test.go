@@ -33,7 +33,6 @@ func TestAddNode(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.NotZero(t, node.ID)
-	assert.NotEqual(t, database.NodeID{}, node.UUID)
 }
 
 func TestAddNode_WithParent(t *testing.T) {
@@ -73,20 +72,6 @@ func TestAddNode_DuplicateName_SameParent(t *testing.T) {
 	assert.Error(t, db.AddNode(t.Context(), db.Sqlx(), node2))
 }
 
-func TestAddNode_UniqueUUID(t *testing.T) {
-
-	db := setupTestDB(t)
-	user := addTestUser(t, db)
-
-	node1 := &database.NodeTable{UserID: user.ID, Name: "a"}
-	node2 := &database.NodeTable{UserID: user.ID, Name: "b"}
-
-	require.NoError(t, db.AddNode(t.Context(), db.Sqlx(), node1))
-	require.NoError(t, db.AddNode(t.Context(), db.Sqlx(), node2))
-
-	assert.NotEqual(t, node1.UUID, node2.UUID)
-}
-
 func TestEnsureFolder_CreatesFolder(t *testing.T) {
 
 	db := setupTestDB(t)
@@ -98,7 +83,6 @@ func TestEnsureFolder_CreatesFolder(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.NotZero(t, node.ID)
-	assert.NotEqual(t, database.NodeID{}, node.UUID)
 	assert.Equal(t, "documents", node.Name)
 }
 
@@ -115,7 +99,6 @@ func TestEnsureFolder_IdempotentOnDuplicateName(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, node1.ID, node2.ID)
-	assert.Equal(t, node1.UUID, node2.UUID)
 }
 
 func TestEnsureFolder_WithParent(t *testing.T) {
@@ -153,7 +136,7 @@ func TestEnsureFolder_SameNameDifferentParent(t *testing.T) {
 	assert.NotEqual(t, child1.ID, child2.ID)
 }
 
-func TestLoadNodeByUUID(t *testing.T) {
+func TestLoadNodeByID(t *testing.T) {
 
 	db := setupTestDB(t)
 	user := addTestUser(t, db)
@@ -162,26 +145,22 @@ func TestLoadNodeByUUID(t *testing.T) {
 	require.NoError(t, db.EnsureFolder(t.Context(), db.Sqlx(), node))
 
 	loaded := &database.NodeTable{}
-	err := db.LoadNodeByUUID(t.Context(), db.Sqlx(), node.UUID, loaded)
+	err := db.LoadNodeByID(t.Context(), db.Sqlx(), node.ID, loaded)
 	require.NoError(t, err)
 
 	assert.Equal(t, node.ID, loaded.ID)
-	assert.Equal(t, node.UUID, loaded.UUID)
 	assert.Equal(t, "folder", loaded.Name)
 }
 
-func TestLoadNodeByUUID_NotFound(t *testing.T) {
+func TestLoadNodeByID_NotFound(t *testing.T) {
 
 	db := setupTestDB(t)
 
-	var uuid database.NodeID
-	uuid.GenNew()
-
-	err := db.LoadNodeByUUID(t.Context(), db.Sqlx(), uuid, &database.NodeTable{})
+	err := db.LoadNodeByID(t.Context(), db.Sqlx(), 2349234293, &database.NodeTable{})
 	assert.Error(t, err)
 }
 
-func TestDeleteNodeByUUID(t *testing.T) {
+func TestDeleteNodeByID(t *testing.T) {
 
 	db := setupTestDB(t)
 	user := addTestUser(t, db)
@@ -189,14 +168,14 @@ func TestDeleteNodeByUUID(t *testing.T) {
 	node := &database.NodeTable{UserID: user.ID, Name: "folder"}
 	require.NoError(t, db.EnsureFolder(t.Context(), db.Sqlx(), node))
 
-	err := db.DeleteNodeByUUID(t.Context(), db.Sqlx(), node.UUID, nil)
+	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), node.ID, nil)
 	require.NoError(t, err)
 
-	err = db.LoadNodeByUUID(t.Context(), db.Sqlx(), node.UUID, &database.NodeTable{})
+	err = db.LoadNodeByID(t.Context(), db.Sqlx(), node.ID, &database.NodeTable{})
 	assert.Error(t, err, "node should no longer exist after deletion")
 }
 
-func TestDeleteNodeByUUID_PopulatesDeletedSlice(t *testing.T) {
+func TestDeleteNodeByID_PopulatesDeletedSlice(t *testing.T) {
 
 	db := setupTestDB(t)
 	user := addTestUser(t, db)
@@ -205,16 +184,16 @@ func TestDeleteNodeByUUID_PopulatesDeletedSlice(t *testing.T) {
 	require.NoError(t, db.AddNode(t.Context(), db.Sqlx(), node))
 
 	var deleted []database.NodeTable
-	err := db.DeleteNodeByUUID(t.Context(), db.Sqlx(), node.UUID, &deleted)
+	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), node.ID, &deleted)
 	require.NoError(t, err)
 
 	require.Len(t, deleted, 1)
-	assert.Equal(t, node.UUID, deleted[0].UUID)
+	assert.Equal(t, node.ID, deleted[0].ID)
 	assert.Equal(t, node.Name, deleted[0].Name)
 	assert.Equal(t, node.Path, deleted[0].Path)
 }
 
-func TestDeleteNodeByUUID_NilDeletedSlice(t *testing.T) {
+func TestDeleteNodeByID_NilDeletedSlice(t *testing.T) {
 
 	db := setupTestDB(t)
 	user := addTestUser(t, db)
@@ -222,22 +201,19 @@ func TestDeleteNodeByUUID_NilDeletedSlice(t *testing.T) {
 	node := &database.NodeTable{UserID: user.ID, Name: "folder"}
 	require.NoError(t, db.EnsureFolder(t.Context(), db.Sqlx(), node))
 
-	err := db.DeleteNodeByUUID(t.Context(), db.Sqlx(), node.UUID, nil)
+	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), node.ID, nil)
 	require.NoError(t, err)
 }
 
-func TestDeleteNodeByUUID_NotFound(t *testing.T) {
+func TestDeleteNodeByID_NotFound(t *testing.T) {
 
 	db := setupTestDB(t)
 
-	var uuid database.NodeID
-	uuid.GenNew()
-
-	err := db.DeleteNodeByUUID(t.Context(), db.Sqlx(), uuid, nil)
+	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), 45345, nil)
 	assert.NoError(t, err)
 }
 
-func TestDeleteNodeByUUID_WithChildren_PopulatesAllDescendants(t *testing.T) {
+func TestDeleteNodeByID_WithChildren_PopulatesAllDescendants(t *testing.T) {
 
 	db := setupTestDB(t)
 	user := addTestUser(t, db)
@@ -251,7 +227,7 @@ func TestDeleteNodeByUUID_WithChildren_PopulatesAllDescendants(t *testing.T) {
 	require.NoError(t, db.AddNode(t.Context(), db.Sqlx(), child2))
 
 	var deleted []database.NodeTable
-	err := db.DeleteNodeByUUID(t.Context(), db.Sqlx(), parent.UUID, &deleted)
+	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), parent.ID, &deleted)
 	require.NoError(t, err)
 
 	assert.Len(t, deleted, 3)
@@ -356,7 +332,7 @@ func TestUpdateNode_Name(t *testing.T) {
 	require.NoError(t, err)
 
 	var loaded database.NodeTable
-	require.NoError(t, db.LoadNodeByUUID(t.Context(), db.Sqlx(), node.UUID, &loaded))
+	require.NoError(t, db.LoadNodeByID(t.Context(), db.Sqlx(), node.ID, &loaded))
 	assert.Equal(t, "updated", loaded.Name)
 }
 
@@ -373,7 +349,7 @@ func TestUpdateNode_Path(t *testing.T) {
 	require.NoError(t, err)
 
 	var loaded database.NodeTable
-	require.NoError(t, db.LoadNodeByUUID(t.Context(), db.Sqlx(), node.UUID, &loaded))
+	require.NoError(t, db.LoadNodeByID(t.Context(), db.Sqlx(), node.ID, &loaded))
 	assert.Equal(t, "./data/bb/new", loaded.Path)
 }
 
@@ -391,7 +367,7 @@ func TestUpdateNode_DoesNotAffectOtherNodes(t *testing.T) {
 	require.NoError(t, db.UpdateNode(t.Context(), db.Sqlx(), a))
 
 	var loadedB database.NodeTable
-	require.NoError(t, db.LoadNodeByUUID(t.Context(), db.Sqlx(), b.UUID, &loadedB))
+	require.NoError(t, db.LoadNodeByID(t.Context(), db.Sqlx(), b.ID, &loadedB))
 	assert.Equal(t, "b", loadedB.Name)
 }
 

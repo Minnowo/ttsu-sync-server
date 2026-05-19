@@ -44,3 +44,14 @@ func WriteJson(w http.ResponseWriter, data any) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(data)
 }
+func WriteJSONArr[T any](w http.ResponseWriter, arr []T) {
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	if arr == nil {
+		_, _ = w.Write([]byte("[]"))
+	} else {
+		_ = json.NewEncoder(w).Encode(arr)
+	}
+}

@@ -78,7 +78,6 @@ func migrateNoneTo1(ctx context.Context, db database.DB, toVersion database.Vers
 			);
 
 			-- PARENT_ID references the parent row's ID; If NULL, the item is in the root folder.
-			-- UUID is the public identifier stored as a BLOB.
 			-- Folders have an empty PATH; files have their on-disk path.
 			-- PARENT_ID and NAME form a unique key, meaning folders cannot contain 2 files of the same name.
 			CREATE TABLE TTSU_NODES (
@@ -87,17 +86,15 @@ func migrateNoneTo1(ctx context.Context, db database.DB, toVersion database.Vers
 				PARENT_ID INTEGER REFERENCES TTSU_NODES(ID) ON DELETE CASCADE,
 				NAME      TEXT    NOT NULL,
 				PATH      TEXT    NOT NULL DEFAULT '',
-				UUID      BLOB    NOT NULL UNIQUE,
 
-				UNIQUE (PARENT_ID, NAME),
+				UNIQUE (USER_ID, PARENT_ID, NAME),
 				FOREIGN KEY (USER_ID) REFERENCES TTSU_USER(ID)
 			);
 			
 			CREATE INDEX IDX_TTSU_NODES_PARENT_ID ON TTSU_NODES(PARENT_ID);
-			CREATE INDEX IDX_TTSU_NODES_UUID_ID ON TTSU_NODES(UUID);
 
-			-- need to handle the case for root folder explicitly, since (NULL, 'name') is NOT equal to itself.
-			CREATE UNIQUE INDEX IDX_TTSU_NODES_UNIQUE_NAME ON TTSU_NODES(NAME) WHERE PARENT_ID IS NULL;
+			-- need to handle the case for root folder explicitly, since (0, NULL, 'name') is NOT equal to itself.
+			CREATE UNIQUE INDEX IDX_TTSU_NODES_UNIQUE_NAME ON TTSU_NODES(USER_ID, NAME) WHERE PARENT_ID IS NULL;
 		`)
 
 		if err != nil {

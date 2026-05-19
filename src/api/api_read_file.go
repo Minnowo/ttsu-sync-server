@@ -22,7 +22,7 @@ func (this *TsuApi) ReadFileData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fileUUID, err := database.StringToNodeID(fileId)
+	fileID, err := database.StringToNodeID(fileId)
 
 	if err != nil {
 		Done(w, http.StatusBadRequest, "invalid file ID")
@@ -31,7 +31,7 @@ func (this *TsuApi) ReadFileData(w http.ResponseWriter, r *http.Request) {
 
 	var node database.NodeTable
 
-	err = this.SqliteDb.LoadNodeByUUID(r.Context(), this.SqliteDb.Sqlx(), fileUUID, &node)
+	err = this.SqliteDb.LoadNodeByID(r.Context(), this.SqliteDb.Sqlx(), fileID, &node)
 
 	if err != nil {
 

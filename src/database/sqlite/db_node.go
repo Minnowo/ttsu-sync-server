@@ -11,9 +11,9 @@ import (
 func (db *SqliteDatabase) LoadAllNodes(ctx context.Context, tx sqlx.Queryable, nodes *[]database.NodeTable) error {
 
 	return tx.SelectContext(ctx, nodes, `
-		SELECT ID, USER_ID, PARENT_ID, NAME, PATH, UUID
+		SELECT ID, USER_ID, PARENT_ID, NAME, PATH
 		FROM TTSU_NODES
-		ORDER BY USER_ID, PARENT_ID, NAME
+		ORDER BY USER_ID, PARENT_ID, ID, NAME
 	`)
 }
 
@@ -24,11 +24,9 @@ func (db *SqliteDatabase) EnsureFolder(ctx context.Context, tx sqlx.Queryable, n
 
 	return sqlx.TransactContext(ctx, tx, func(ctx context.Context, tx sqlx.Queryable) error {
 
-		node.UUID.GenNew()
-
 		_, err := tx.ExecContext(ctx,
-			`INSERT OR IGNORE INTO TTSU_NODES (USER_ID, PARENT_ID, NAME, PATH, UUID) VALUES (?, ?, ?, '', ?)`,
-			node.UserID, node.ParentID, node.Name, node.UUID,
+			`INSERT OR IGNORE INTO TTSU_NODES (USER_ID, PARENT_ID, NAME, PATH) VALUES (?, ?, ?, '')`,
+			node.UserID, node.ParentID, node.Name,
 		)
 
 		if err != nil {
@@ -36,21 +34,21 @@ func (db *SqliteDatabase) EnsureFolder(ctx context.Context, tx sqlx.Queryable, n
 		}
 
 		return tx.GetContext(ctx, node,
-			`SELECT ID, USER_ID, PARENT_ID, NAME, PATH, UUID FROM TTSU_NODES WHERE PARENT_ID IS ? AND NAME = ?`,
+			`SELECT ID, USER_ID, PARENT_ID, NAME, PATH FROM TTSU_NODES WHERE PARENT_ID IS ? AND NAME = ?`,
 			node.ParentID, node.Name,
 		)
 	})
 }
 
-func (db *SqliteDatabase) LoadNodeByUUID(ctx context.Context, tx sqlx.Queryable, uuid database.NodeID, node *database.NodeTable) error {
+func (db *SqliteDatabase) LoadNodeByID(ctx context.Context, tx sqlx.Queryable, id int64, node *database.NodeTable) error {
 
 	return tx.GetContext(ctx, node,
-		`SELECT ID, USER_ID, PARENT_ID, NAME, PATH, UUID FROM TTSU_NODES WHERE UUID = ?`,
-		uuid,
+		`SELECT ID, USER_ID, PARENT_ID, NAME, PATH FROM TTSU_NODES WHERE ID = ?`,
+		id,
 	)
 }
 
-func (db *SqliteDatabase) DeleteNodeByUUID(ctx context.Context, tx sqlx.Queryable, uuid database.NodeID, deleted *[]database.NodeTable) error {
+func (db *SqliteDatabase) DeleteNodeByID(ctx context.Context, tx sqlx.Queryable, id int64, deleted *[]database.NodeTable) error {
 
 	return sqlx.TransactContext(ctx, tx, func(ctx context.Context, tx sqlx.Queryable) error {
 
@@ -58,14 +56,14 @@ func (db *SqliteDatabase) DeleteNodeByUUID(ctx context.Context, tx sqlx.Queryabl
 
 			err := tx.SelectContext(ctx, deleted, `
 			WITH RECURSIVE descendants AS (
-				SELECT ID, USER_ID, PARENT_ID, NAME, PATH, UUID
-				FROM TTSU_NODES WHERE UUID = ?
+				SELECT ID, USER_ID, PARENT_ID, NAME, PATH
+				FROM TTSU_NODES WHERE ID = ?
 				UNION ALL
-				SELECT n.ID, n.USER_ID, n.PARENT_ID, n.NAME, n.PATH, n.UUID
+				SELECT n.ID, n.USER_ID, n.PARENT_ID, n.NAME, n.PATH
 				FROM TTSU_NODES n INNER JOIN descendants d ON n.PARENT_ID = d.ID
 			)
-			SELECT ID, USER_ID, PARENT_ID, NAME, PATH, UUID FROM descendants
-			`, uuid)
+			SELECT ID, USER_ID, PARENT_ID, NAME, PATH FROM descendants
+			`, id)
 
 			if err != nil {
 				return err
@@ -73,8 +71,8 @@ func (db *SqliteDatabase) DeleteNodeByUUID(ctx context.Context, tx sqlx.Queryabl
 		}
 
 		_, err := tx.ExecContext(ctx,
-			`DELETE FROM TTSU_NODES WHERE UUID = ?`,
-			uuid,
+			`DELETE FROM TTSU_NODES WHERE ID = ?`,
+			id,
 		)
 
 		return err
@@ -84,7 +82,7 @@ func (db *SqliteDatabase) DeleteNodeByUUID(ctx context.Context, tx sqlx.Queryabl
 func (db *SqliteDatabase) LoadChildNodes(ctx context.Context, tx sqlx.Queryable, parentID *int64, nodes *[]database.NodeTable) error {
 
 	return tx.SelectContext(ctx, nodes, `
-		SELECT ID, USER_ID, PARENT_ID, NAME, PATH, UUID
+		SELECT ID, USER_ID, PARENT_ID, NAME, PATH
 		FROM TTSU_NODES WHERE PARENT_ID IS ?
 		ORDER BY NAME DESC
 	`, parentID)
@@ -102,11 +100,9 @@ func (db *SqliteDatabase) UpdateNode(ctx context.Context, tx sqlx.Queryable, nod
 
 func (db *SqliteDatabase) AddNode(ctx context.Context, tx sqlx.Queryable, node *database.NodeTable) error {
 
-	node.UUID.GenNew()
-
 	id, err := database.InsertGetLastID(ctx, tx,
-		`INSERT INTO TTSU_NODES (USER_ID, PARENT_ID, NAME, PATH, UUID) VALUES (?, ?, ?, ?, ?)`,
-		node.UserID, node.ParentID, node.Name, node.Path, node.UUID,
+		`INSERT INTO TTSU_NODES (USER_ID, PARENT_ID, NAME, PATH) VALUES (?, ?, ?, ?)`,
+		node.UserID, node.ParentID, node.Name, node.Path,
 	)
 
 	if err != nil {

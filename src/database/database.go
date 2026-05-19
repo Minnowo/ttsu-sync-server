@@ -61,13 +61,13 @@ type DB interface {
 	// the canonical row back into node. Duplicate name under the same parent is not an error.
 	EnsureFolder(ctx context.Context, tx sqlx.Queryable, node *NodeTable) error
 
-	// LoadNodeByUUID loads the node with the given UUID into node.
-	LoadNodeByUUID(ctx context.Context, tx sqlx.Queryable, uuid NodeID, node *NodeTable) error
+	// LoadNodeByID loads the node with the given ID into node.
+	LoadNodeByID(ctx context.Context, tx sqlx.Queryable, id int64, node *NodeTable) error
 
-	// DeleteNodeByUUID deletes the node with the given UUID and all its descendants.
+	// DeleteNodeByID deletes the node with the given ID and all its descendants.
 	// If deleted is non-nil, it is populated with the removed rows so the caller
 	// can clean up associated files on disk. Pass nil to skip building the list.
-	DeleteNodeByUUID(ctx context.Context, tx sqlx.Queryable, uuid NodeID, deleted *[]NodeTable) error
+	DeleteNodeByID(ctx context.Context, tx sqlx.Queryable, id int64, deleted *[]NodeTable) error
 
 	// LoadChildNodes loads the direct children of the given parent into nodes,
 	// sorted by name descending. Pass nil parentID to list root-level nodes.

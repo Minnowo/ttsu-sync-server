@@ -47,32 +47,32 @@ func (this *TsuApi) UploadFile(w http.ResponseWriter, r *http.Request) {
 
 	if len(fileID) == 1 {
 
-		uuid, err := database.StringToNodeID(fileID[0])
+		id, err := database.StringToNodeID(fileID[0])
 
 		if err != nil {
 			Done(w, http.StatusBadRequest, "invalid file ID")
 			return
 		}
 
-		this.doUpdateExistingFile(w, r, uuid, fileName, form)
+		this.doUpdateExistingFile(w, r, id, fileName, form)
 
 	} else if len(parentID) == 1 {
 
-		uuid, err := database.StringToNodeID(parentID[0])
+		id, err := database.StringToNodeID(parentID[0])
 
 		if err != nil {
 			Done(w, http.StatusBadRequest, "invalid parent ID")
 			return
 		}
 
-		this.doUploadNewFile(w, r, uuid, fileName, form)
+		this.doUploadNewFile(w, r, id, fileName, form)
 
 	} else {
 		Done(w, http.StatusBadRequest, "expected id or parent")
 	}
 }
 
-func (this *TsuApi) doUploadNewFile(w http.ResponseWriter, r *http.Request, parentUUID database.NodeID, name string, form *multipart.Form) {
+func (this *TsuApi) doUploadNewFile(w http.ResponseWriter, r *http.Request, parentID int64, name string, form *multipart.Form) {
 
 	data := form.File["data"]
 
@@ -105,11 +105,11 @@ func (this *TsuApi) doUploadNewFile(w http.ResponseWriter, r *http.Request, pare
 
 	err = this.SqliteDb.Transact(r.Context(), func(ctx context.Context, tx sqlx.Queryable) error {
 
-		if parentUUID != database.GetRootID() {
+		if parentID != database.RootNodeID {
 
 			var parent database.NodeTable
 
-			if err := this.SqliteDb.LoadNodeByUUID(ctx, tx, parentUUID, &parent); err != nil {
+			if err := this.SqliteDb.LoadNodeByID(ctx, tx, parentID, &parent); err != nil {
 				return err
 			}
 
@@ -137,7 +137,7 @@ func (this *TsuApi) doUploadNewFile(w http.ResponseWriter, r *http.Request, pare
 	WriteJson(w, node)
 }
 
-func (this *TsuApi) doUpdateExistingFile(w http.ResponseWriter, r *http.Request, fileUUID database.NodeID, name string, form *multipart.Form) {
+func (this *TsuApi) doUpdateExistingFile(w http.ResponseWriter, r *http.Request, fileID int64, name string, form *multipart.Form) {
 
 	data := form.File["data"]
 
@@ -161,7 +161,7 @@ func (this *TsuApi) doUpdateExistingFile(w http.ResponseWriter, r *http.Request,
 
 	err := this.SqliteDb.Transact(r.Context(), func(ctx context.Context, tx sqlx.Queryable) error {
 
-		if err := this.SqliteDb.LoadNodeByUUID(ctx, tx, fileUUID, &node); err != nil {
+		if err := this.SqliteDb.LoadNodeByID(ctx, tx, fileID, &node); err != nil {
 			return err
 		}
 

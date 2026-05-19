@@ -20,7 +20,7 @@ func (this *TsuApi) ListDirectoryFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	folderUUID, err := database.StringToNodeID(folderId)
+	folderID, err := database.StringToNodeID(folderId)
 
 	if err != nil {
 		Done(w, http.StatusBadRequest, "invalid folder ID")
@@ -33,12 +33,12 @@ func (this *TsuApi) ListDirectoryFiles(w http.ResponseWriter, r *http.Request) {
 
 		var parentID *int64
 
-		// root UUID (all zeros) maps to NULL parent — no lookup needed
-		if folderUUID != database.GetRootID() {
+		// root ID (all zeros) maps to NULL parent — no lookup needed
+		if folderID != database.RootNodeID {
 
 			var folder database.NodeTable
 
-			if err := this.SqliteDb.LoadNodeByUUID(ctx, tx, folderUUID, &folder); err != nil {
+			if err := this.SqliteDb.LoadNodeByID(ctx, tx, folderID, &folder); err != nil {
 				return err
 			}
 
@@ -53,5 +53,5 @@ func (this *TsuApi) ListDirectoryFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	WriteJson(w, children)
+	WriteJSONArr(w, children)
 }

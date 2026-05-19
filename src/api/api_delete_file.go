@@ -20,7 +20,7 @@ func (this *TsuApi) DeletePath(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	nodeUUID, err := database.StringToNodeID(idToDelete)
+	nodeID, err := database.StringToNodeID(idToDelete)
 
 	if err != nil {
 		Done(w, http.StatusBadRequest, "invalid ID")
@@ -29,7 +29,7 @@ func (this *TsuApi) DeletePath(w http.ResponseWriter, r *http.Request) {
 
 	var deleted []database.NodeTable
 
-	err = this.SqliteDb.DeleteNodeByUUID(r.Context(), this.SqliteDb.Sqlx(), nodeUUID, &deleted)
+	err = this.SqliteDb.DeleteNodeByID(r.Context(), this.SqliteDb.Sqlx(), nodeID, &deleted)
 
 	if err != nil {
 		Done(w, http.StatusInternalServerError, "error while deleting node")
