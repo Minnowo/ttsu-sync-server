@@ -29,14 +29,13 @@ func setupTestDB(t *testing.T) *SqliteDatabase {
 func TestAddUser(t *testing.T) {
 
 	db := setupTestDB(t)
-	ctx := t.Context()
 
 	user := &database.UserTable{
 		Name:     "alice",
 		Password: []byte("secret"),
 	}
 
-	err := db.AddUser(ctx, user)
+	err := db.AddUser(t.Context(), db.Sqlx(), user)
 	require.NoError(t, err)
 	assert.NotZero(t, user.ID)
 }
@@ -44,28 +43,26 @@ func TestAddUser(t *testing.T) {
 func TestAddUser_DuplicateName(t *testing.T) {
 
 	db := setupTestDB(t)
-	ctx := t.Context()
 
 	user1 := &database.UserTable{Name: "alice", Password: []byte("secret")}
-	require.NoError(t, db.AddUser(ctx, user1))
+	require.NoError(t, db.AddUser(t.Context(), db.Sqlx(), user1))
 
 	user2 := &database.UserTable{Name: "alice", Password: []byte("other")}
-	assert.Error(t, db.AddUser(ctx, user2))
+	assert.Error(t, db.AddUser(t.Context(), db.Sqlx(), user2))
 }
 
 func TestLoadUserByID(t *testing.T) {
 
 	db := setupTestDB(t)
-	ctx := t.Context()
 
 	user := &database.UserTable{
 		Name:     "bob",
 		Password: []byte("hunter2"),
 	}
-	require.NoError(t, db.AddUser(ctx, user))
+	require.NoError(t, db.AddUser(t.Context(), db.Sqlx(), user))
 
 	loaded := &database.UserTable{}
-	err := db.LoadUserByID(ctx, user.ID, loaded)
+	err := db.LoadUserByID(t.Context(), db.Sqlx(), user.ID, loaded)
 	require.NoError(t, err)
 
 	assert.Equal(t, user.ID, loaded.ID)
@@ -77,9 +74,8 @@ func TestLoadUserByID(t *testing.T) {
 func TestLoadUserByID_NotFound(t *testing.T) {
 
 	db := setupTestDB(t)
-	ctx := t.Context()
 
 	user := &database.UserTable{}
-	err := db.LoadUserByID(ctx, 99999, user)
+	err := db.LoadUserByID(t.Context(), db.Sqlx(), 99999, user)
 	assert.True(t, errors.Is(err, sql.ErrNoRows))
 }

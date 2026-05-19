@@ -17,6 +17,50 @@ import (
 	bolt "go.etcd.io/bbolt"
 )
 
+func seedFakeData(ctx context.Context, db *sqlite.SqliteDatabase) error {
+
+	alice := &database.UserTable{Name: "alice", Password: []byte("password")}
+	bob := &database.UserTable{Name: "bob", Password: []byte("password")}
+
+	q := db.Sqlx()
+
+	if err := db.AddUser(ctx, q, alice); err != nil {
+		return err
+	}
+
+	if err := db.AddUser(ctx, q, bob); err != nil {
+		return err
+	}
+
+	documents := &database.NodeTable{UserID: alice.ID, Name: "documents"}
+	if err := db.AddNode(ctx, q, documents); err != nil {
+		return err
+	}
+
+	report := &database.NodeTable{UserID: alice.ID, ParentID: &documents.ID, Name: "report.pdf", Path: "./data/ab/abcdef01"}
+	notes := &database.NodeTable{UserID: alice.ID, ParentID: &documents.ID, Name: "notes.txt", Path: "./data/cd/cdef0123"}
+
+	if err := db.AddNode(ctx, q, report); err != nil {
+		return err
+	}
+
+	if err := db.AddNode(ctx, q, notes); err != nil {
+		return err
+	}
+
+	photos := &database.NodeTable{UserID: bob.ID, Name: "photos"}
+	if err := db.AddNode(ctx, q, photos); err != nil {
+		return err
+	}
+
+	holiday := &database.NodeTable{UserID: bob.ID, ParentID: &photos.ID, Name: "holiday.jpg", Path: "./data/ef/ef012345"}
+	if err := db.AddNode(ctx, q, holiday); err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func main() {
 
 	os.MkdirAll(config.StorageFolder, 0755)
@@ -63,16 +107,14 @@ func main() {
 		defer boltDb.Close()
 	}
 
-	tsuDB, err := database.NewTsuDB(boltDb)
-
-	if err != nil {
-		log.Fatal().Err(err).Msg("Could not open bolt")
-		return
-	}
-
 	tsu := &api.TsuApi{
-		Db: tsuDB,
+		SqliteDb: db,
 	}
+
+	// if err := seedFakeData(context.Background(), db); err != nil {
+	// 	log.Fatal().Err(err).Msg("Could not seed fake data")
+	// 	return
+	// }
 
 	r.HandleFunc("/debug", tsu.Debug)
 	r.HandleFunc("/file", tsu.UploadFile)

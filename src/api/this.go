@@ -7,5 +7,6 @@ import (
 
 type TsuApi struct {
 	sync.Mutex
-	Db database.TsuDB
+	Db       database.TsuDB
+	SqliteDb database.DB
 }

@@ -1,6 +1,8 @@
 package api
 
 import (
+	"database/sql"
+	"errors"
 	"net/http"
 	"os"
 	"ttsu-server/src/database"
@@ -20,30 +22,40 @@ func (this *TsuApi) ReadFileData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	nodeId, err := database.StringToNodeID(fileId)
+	fileUUID, err := database.StringToNodeID(fileId)
 
 	if err != nil {
-		Done(w, http.StatusBadRequest, "Invalid file ID.")
+		Done(w, http.StatusBadRequest, "invalid file ID")
 		return
 	}
 
-	var node database.TsuNodeData
+	var node database.NodeTable
 
-	switch this.Db.ReadNode(nodeId, &node) {
+	err = this.SqliteDb.LoadNodeByUUID(r.Context(), this.SqliteDb.Sqlx(), fileUUID, &node)
 
-	case nil:
+	if err != nil {
 
-		if data, err := os.ReadFile(node.Path); err != nil {
-			Done(w, http.StatusInternalServerError, "Unknown error reading file from disk.")
+		if errors.Is(err, sql.ErrNoRows) {
+			NotFound(w)
 		} else {
-			w.Write(data)
+			log.Error().Err(err).Msg("error reading file metadata")
+			Done(w, http.StatusInternalServerError, "error reading file metadata")
 		}
 
-	case database.ErrNodeNotFound:
-		NotFound(w)
-
-	default:
-		log.Error().Err(err).Msg("Unknown error while reading file metadata.")
-		Done(w, http.StatusInternalServerError, "Unknown error while getting file metadata.")
+		return
 	}
+
+	if node.Path == "" {
+		Done(w, http.StatusBadRequest, "the provided FileID is a folder, not a file")
+		return
+	}
+
+	data, err := os.ReadFile(node.Path)
+
+	if err != nil {
+		Done(w, http.StatusInternalServerError, "error reading file from disk")
+		return
+	}
+
+	w.Write(data)
 }

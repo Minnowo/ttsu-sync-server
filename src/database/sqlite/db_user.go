@@ -3,11 +3,16 @@ package sqlite
 import (
 	"context"
 	"ttsu-server/src/database"
+
+	"github.com/vinovest/sqlx"
 )
 
-func (db *SqliteDatabase) AddUser(ctx context.Context, user *database.UserTable) error {
+func (db *SqliteDatabase) AddUser(ctx context.Context, tx sqlx.Queryable, user *database.UserTable) error {
 
-	id, err := db.InsertGetLastID(ctx, `INSERT INTO TTSU_USER (NAME, PASSWORD) VALUES (?, ?)`, user.Name, user.Password)
+	id, err := database.InsertGetLastID(ctx, tx,
+		`INSERT INTO TTSU_USER (NAME, PASSWORD) VALUES (?, ?)`,
+		user.Name, user.Password,
+	)
 
 	if err != nil {
 		return err
@@ -18,7 +23,10 @@ func (db *SqliteDatabase) AddUser(ctx context.Context, user *database.UserTable)
 	return nil
 }
 
-func (db *SqliteDatabase) LoadUserByID(ctx context.Context, id int64, user *database.UserTable) error {
+func (db *SqliteDatabase) LoadUserByID(ctx context.Context, tx sqlx.Queryable, id int64, user *database.UserTable) error {
 
-	return db.GetContext(ctx, user, `SELECT ID, NAME, PASSWORD, CREATED FROM TTSU_USER WHERE ID = ?`, id)
+	return tx.GetContext(ctx, user,
+		`SELECT ID, NAME, PASSWORD, CREATED FROM TTSU_USER WHERE ID = ?`,
+		id,
+	)
 }

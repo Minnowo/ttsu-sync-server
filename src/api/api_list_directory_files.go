@@ -1,12 +1,12 @@
 package api
 
 import (
+	"context"
 	"net/http"
-	"sort"
 	"ttsu-server/src/database"
 
 	"github.com/gorilla/mux"
-	"github.com/rs/zerolog/log"
+	"github.com/vinovest/sqlx"
 )
 
 func (this *TsuApi) ListDirectoryFiles(w http.ResponseWriter, r *http.Request) {
@@ -20,30 +20,38 @@ func (this *TsuApi) ListDirectoryFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	nodeId, err := database.StringToNodeID(folderId)
+	folderUUID, err := database.StringToNodeID(folderId)
 
 	if err != nil {
-		Done(w, http.StatusBadRequest, "Invalid file ID.")
+		Done(w, http.StatusBadRequest, "invalid folder ID")
 		return
 	}
 
-	children, err := this.Db.GetChildNodes(nodeId)
+	var children []database.NodeTable
 
-	switch err {
+	err = this.SqliteDb.Transact(r.Context(), func(ctx context.Context, tx sqlx.Queryable) error {
 
-	case nil:
+		var parentID *int64
 
-		sort.Slice(children, func(i, j int) bool {
-			return children[i].Name > children[j].Name
-		})
+		// root UUID (all zeros) maps to NULL parent — no lookup needed
+		if folderUUID != database.GetRootID() {
 
-		WriteJson(w, children)
+			var folder database.NodeTable
 
-	case database.ErrNodeNotFound:
-		NotFound(w)
+			if err := this.SqliteDb.LoadNodeByUUID(ctx, tx, folderUUID, &folder); err != nil {
+				return err
+			}
 
-	default:
-		log.Error().Err(err).Msg("Unknown error while getting child node metadata.")
-		Done(w, http.StatusInternalServerError, "Unknown error while getting child node metadata.")
+			parentID = &folder.ID
+		}
+
+		return this.SqliteDb.LoadChildNodes(ctx, tx, parentID, &children)
+	})
+
+	if err != nil {
+		Done(w, http.StatusInternalServerError, "error listing directory")
+		return
 	}
+
+	WriteJson(w, children)
 }

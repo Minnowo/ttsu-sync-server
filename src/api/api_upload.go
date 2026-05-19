@@ -1,9 +1,11 @@
 package api
 
 import (
+	"context"
 	"crypto/rand"
-	"crypto/sha1"
+	"database/sql"
 	"encoding/hex"
+	"errors"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -12,6 +14,8 @@ import (
 	"strings"
 	"ttsu-server/src/config"
 	"ttsu-server/src/database"
+
+	"github.com/vinovest/sqlx"
 )
 
 func (this *TsuApi) UploadFile(w http.ResponseWriter, r *http.Request) {
@@ -19,14 +23,9 @@ func (this *TsuApi) UploadFile(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, config.MaxUploadSize)
 
 	if err := r.ParseMultipartForm(config.FormMemorySize); err != nil {
-		Done(w, http.StatusBadRequest, "Failed to parse multipart form data")
+		Done(w, http.StatusBadRequest, "failed to parse multipart form data")
 		return
 	}
-
-	var err error
-	var nodeId database.NodeID
-	var fileName string
-	var isExistingFile bool
 
 	form := r.MultipartForm
 
@@ -35,177 +34,208 @@ func (this *TsuApi) UploadFile(w http.ResponseWriter, r *http.Request) {
 	var parentID []string = form.Value["parent"]
 
 	if len(name) != 1 {
-		Done(w, http.StatusBadRequest, "Expected only 1 name")
+		Done(w, http.StatusBadRequest, "expected exactly 1 name")
 		return
-	} else {
-		fileName = strings.TrimSpace(name[0])
+	}
 
-		if fileName == "" {
-			Done(w, http.StatusBadRequest, "Expected non-empty name")
-			return
-		}
+	fileName := strings.TrimSpace(name[0])
+
+	if fileName == "" {
+		Done(w, http.StatusBadRequest, "name must not be empty")
+		return
 	}
 
 	if len(fileID) == 1 {
 
-		isExistingFile = true
-		nodeId, err = database.StringToNodeID(fileID[0])
+		uuid, err := database.StringToNodeID(fileID[0])
+
+		if err != nil {
+			Done(w, http.StatusBadRequest, "invalid file ID")
+			return
+		}
+
+		this.doUpdateExistingFile(w, r, uuid, fileName, form)
 
 	} else if len(parentID) == 1 {
 
-		isExistingFile = false
-		nodeId, err = database.StringToNodeID(parentID[0])
+		uuid, err := database.StringToNodeID(parentID[0])
+
+		if err != nil {
+			Done(w, http.StatusBadRequest, "invalid parent ID")
+			return
+		}
+
+		this.doUploadNewFile(w, r, uuid, fileName, form)
 
 	} else {
-
-		Done(w, http.StatusBadRequest, "Expected id or parent id")
-		return
-	}
-
-	if err != nil {
-		Done(w, http.StatusBadRequest, "Unable to parse valid ID from form data")
-		return
-	}
-
-	if isExistingFile {
-		this.doUpdateExistingFile(w, nodeId, fileName, form)
-	} else {
-		this.doUploadNewFile(w, nodeId, fileName, form)
+		Done(w, http.StatusBadRequest, "expected id or parent")
 	}
 }
 
-func (this *TsuApi) doUpdateExistingFile(w http.ResponseWriter, existingFileID database.NodeID, name string, form *multipart.Form) {
-
-	var fileCpy database.TsuNodeData
-
-	err := this.Db.WithNode(existingFileID, func(node *database.TsuNodeData) error {
-
-		node.Name = name
-		fileCpy = *node
-
-		data := form.File["data"]
-
-		if len(data) != 1 {
-			// no data, just rename file
-			return nil
-		}
-
-		_, err := doUpload(data[0], node.Path, false)
-
-		return err
-	})
-
-	if err != nil {
-		if err == database.ErrNodeNotFound {
-			Done(w, http.StatusNotFound, "Node with this ID does not exist")
-		} else {
-			Done(w, http.StatusInternalServerError, "Unknown error while uploading file")
-		}
-		return
-	}
-
-	WriteJson(w, fileCpy)
-}
-
-func (this *TsuApi) doUploadNewFile(w http.ResponseWriter, newFileParentID database.NodeID, name string, form *multipart.Form) {
+func (this *TsuApi) doUploadNewFile(w http.ResponseWriter, r *http.Request, parentUUID database.NodeID, name string, form *multipart.Form) {
 
 	data := form.File["data"]
 
 	if len(data) != 1 {
-		Done(w, http.StatusBadRequest, "Expected data for new file")
+		Done(w, http.StatusBadRequest, "expected data for new file")
 		return
 	}
 
-	filePath, err := doUpload(data[0], config.StorageFolder, true)
+	tempPath, err := writeTempFile(data[0])
 
 	if err != nil {
-		Done(w, http.StatusInternalServerError, "Unknown error while uploading file")
+		Done(w, http.StatusInternalServerError, "error writing temp file")
 		return
 	}
 
-	newFile := database.TsuNodeData{
-		Parent: newFileParentID,
+	defer os.Remove(tempPath)
+
+	finalPath, err := generateFinalPath()
+
+	if err != nil {
+		Done(w, http.StatusInternalServerError, "error generating file path")
+		return
+	}
+
+	node := database.NodeTable{
+		UserID: 1, // TODO: resolve from auth context
 		Name:   name,
-		Path:   filePath,
+		Path:   finalPath,
 	}
 
-	if err := this.Db.AddNode(&newFile); err != nil {
-		os.Remove(filePath)
-		Done(w, http.StatusInternalServerError, "Unknown error while saving file metadata")
-		return
-	}
+	err = this.SqliteDb.Transact(r.Context(), func(ctx context.Context, tx sqlx.Queryable) error {
 
-	WriteJson(w, newFile)
-}
+		if parentUUID != database.GetRootID() {
 
-func doUpload(fileHeader *multipart.FileHeader, writeFilePath string, isWritePathDirectory bool) (string, error) {
+			var parent database.NodeTable
 
-	fileReader, err := fileHeader.Open()
-
-	if err != nil {
-		return "", err
-	} else {
-		defer fileReader.Close()
-	}
-
-	fileWriter, err := os.CreateTemp(config.TempFolder, "ttsu_tmp*")
-
-	if err != nil {
-		return "", err
-	} else {
-		defer func() {
-			fileWriter.Close()
-			os.Remove(fileWriter.Name())
-		}()
-	}
-
-	sha1Hash := sha1.New()
-	buffer := make([]byte, 4*1024)
-	for {
-
-		n, err := fileReader.Read(buffer)
-
-		if n > 0 {
-			fileWriter.Write(buffer[0:n])
-			sha1Hash.Write(buffer[0:n])
-		}
-
-		if err != nil {
-
-			if err == io.EOF {
-				break
+			if err := this.SqliteDb.LoadNodeByUUID(ctx, tx, parentUUID, &parent); err != nil {
+				return err
 			}
 
-			return "", err
+			node.ParentID = &parent.ID
 		}
 
-		if n == 0 {
-			break
+		if err := this.SqliteDb.AddNode(ctx, tx, &node); err != nil {
+			return err
 		}
+
+		// Rename inside the transaction: failure here rolls back the DB insert.
+		return os.Rename(tempPath, finalPath)
+	})
+
+	if errors.Is(err, sql.ErrNoRows) {
+		Done(w, http.StatusNotFound, "parent folder not found")
+		return
 	}
 
-	fileWriter.Close()
-
-	finalPath := writeFilePath
-
-	if isWritePathDirectory {
-
-		var data [32]byte
-		rand.Read(data[:])
-
-		filename := hex.EncodeToString(data[:])
-		folder := path.Join(writeFilePath, filename[0:2])
-
-		if err := os.MkdirAll(folder, 0700); err != nil {
-			return "", err
-		}
-
-		finalPath = path.Join(folder, filename)
+	if err != nil {
+		Done(w, http.StatusInternalServerError, "error saving file")
+		return
 	}
 
-	if err := os.Rename(fileWriter.Name(), finalPath); err != nil {
+	WriteJson(w, node)
+}
+
+func (this *TsuApi) doUpdateExistingFile(w http.ResponseWriter, r *http.Request, fileUUID database.NodeID, name string, form *multipart.Form) {
+
+	data := form.File["data"]
+
+	var tempPath string
+
+	if len(data) == 1 {
+
+		var err error
+
+		tempPath, err = writeTempFile(data[0])
+
+		if err != nil {
+			Done(w, http.StatusInternalServerError, "error writing temp file")
+			return
+		}
+
+		defer os.Remove(tempPath)
+	}
+
+	var node database.NodeTable
+
+	err := this.SqliteDb.Transact(r.Context(), func(ctx context.Context, tx sqlx.Queryable) error {
+
+		if err := this.SqliteDb.LoadNodeByUUID(ctx, tx, fileUUID, &node); err != nil {
+			return err
+		}
+
+		node.Name = name
+
+		if err := this.SqliteDb.UpdateNode(ctx, tx, &node); err != nil {
+			return err
+		}
+
+		if tempPath != "" {
+			// Rename inside the transaction: failure here rolls back the DB update.
+			return os.Rename(tempPath, node.Path)
+		}
+
+		return nil
+	})
+
+	if errors.Is(err, sql.ErrNoRows) {
+		Done(w, http.StatusNotFound, "file not found")
+		return
+	}
+
+	if err != nil {
+		Done(w, http.StatusInternalServerError, "error updating file")
+		return
+	}
+
+	WriteJson(w, node)
+}
+
+// writeTempFile writes the multipart file to a temp file and returns its path.
+// The caller is responsible for removing the temp file.
+func writeTempFile(fileHeader *multipart.FileHeader) (string, error) {
+
+	reader, err := fileHeader.Open()
+
+	if err != nil {
 		return "", err
 	}
 
-	return finalPath, nil
+	defer reader.Close()
+
+	f, err := os.CreateTemp(config.TempFolder, "ttsu_tmp*")
+
+	if err != nil {
+		return "", err
+	}
+
+	defer f.Close()
+
+	if _, err := io.Copy(f, reader); err != nil {
+		os.Remove(f.Name())
+		return "", err
+	}
+
+	return f.Name(), nil
+}
+
+// generateFinalPath generates a random file path under StorageFolder, creating
+// the two-character prefix directory if needed.
+func generateFinalPath() (string, error) {
+
+	var data [16]byte
+
+	if _, err := rand.Read(data[:]); err != nil {
+		return "", err
+	}
+
+	filename := hex.EncodeToString(data[:])
+	folder := path.Join(config.StorageFolder, filename[0:2])
+
+	if err := os.MkdirAll(folder, 0700); err != nil {
+		return "", err
+	}
+
+	return path.Join(folder, filename), nil
 }

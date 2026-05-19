@@ -44,15 +44,42 @@ type DB interface {
 
 	// AddUser creates a new user entry in the db with the given name and password.
 	// The given ptr value will be updated with the inserted row ID, or an error will be returned.
-	AddUser(ctx context.Context, user *UserTable) error
+	AddUser(ctx context.Context, tx sqlx.Queryable, user *UserTable) error
 
 	// LoadUserByID loads the user with the given ID into the given struct.
-	// Returns an error if there is no rows found.
-	LoadUserByID(ctx context.Context, id int64, user *UserTable) error
+	// Returns an error if there are no rows found.
+	LoadUserByID(ctx context.Context, tx sqlx.Queryable, id int64, user *UserTable) error
+
+	// AddNode inserts the given node and updates the reference with the inserted row id.
+	// Any ID set on this object will be lost and replaced with an auto increment ID.
+	AddNode(ctx context.Context, tx sqlx.Queryable, node *NodeTable) error
+
+	// LoadAllNodes loads all nodes into the given slice, sorted by UserID, ParentID, Name.
+	LoadAllNodes(ctx context.Context, tx sqlx.Queryable, nodes *[]NodeTable) error
+
+	// EnsureFolder creates a folder if it does not already exist, then loads
+	// the canonical row back into node. Duplicate name under the same parent is not an error.
+	EnsureFolder(ctx context.Context, tx sqlx.Queryable, node *NodeTable) error
+
+	// LoadNodeByUUID loads the node with the given UUID into node.
+	LoadNodeByUUID(ctx context.Context, tx sqlx.Queryable, uuid NodeID, node *NodeTable) error
+
+	// DeleteNodeByUUID deletes the node with the given UUID and all its descendants.
+	// If deleted is non-nil, it is populated with the removed rows so the caller
+	// can clean up associated files on disk. Pass nil to skip building the list.
+	DeleteNodeByUUID(ctx context.Context, tx sqlx.Queryable, uuid NodeID, deleted *[]NodeTable) error
+
+	// LoadChildNodes loads the direct children of the given parent into nodes,
+	// sorted by name descending. Pass nil parentID to list root-level nodes.
+	LoadChildNodes(ctx context.Context, tx sqlx.Queryable, parentID *int64, nodes *[]NodeTable) error
+
+	// UpdateNode updates the NAME and PATH of the node with the given ID.
+	UpdateNode(ctx context.Context, tx sqlx.Queryable, node *NodeTable) error
 }
 
 type SQLxDB struct {
-	*sqlx.DB
+	// Do not embed this, it gives the illusion that you can pass SQLxDB into some of the sqlx functions when you cannot.
+	DB *sqlx.DB
 }
 
 func (db *SQLxDB) Sqlx() *sqlx.DB {
@@ -63,6 +90,10 @@ func (db *SQLxDB) Base() *SQLxDB {
 	return db
 }
 
+func (db *SQLxDB) Close() error {
+	return db.DB.Close()
+}
+
 func (db *SQLxDB) Transact(ctx context.Context, txFunc func(context.Context, sqlx.Queryable) error) error {
 	// The whole point of this method is that if you don't pass in the db.DB (*sqlx.DB) type,
 	// you'll get a nil pointer exception and it's unclear why until you realize this.
@@ -71,10 +102,10 @@ func (db *SQLxDB) Transact(ctx context.Context, txFunc func(context.Context, sql
 	return sqlx.TransactContext(ctx, db.DB, txFunc)
 }
 
-// InsertGetLastID executes an INSERT query and returns the auto-generated row ID.
-func (db *SQLxDB) InsertGetLastID(ctx context.Context, query string, args ...any) (int64, error) {
+// InsertGetLastID executes an INSERT query on the given queryable and returns the auto-generated row ID.
+func InsertGetLastID(ctx context.Context, q sqlx.Queryable, query string, args ...any) (int64, error) {
 
-	result, err := db.ExecContext(ctx, query, args...)
+	result, err := q.ExecContext(ctx, query, args...)
 
 	if err != nil {
 		return 0, err

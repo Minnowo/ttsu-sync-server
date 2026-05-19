@@ -6,6 +6,7 @@ import (
 	"ttsu-server/src/database"
 
 	"github.com/gorilla/mux"
+	"github.com/rs/zerolog/log"
 )
 
 func (this *TsuApi) DeletePath(w http.ResponseWriter, r *http.Request) {
@@ -19,20 +20,29 @@ func (this *TsuApi) DeletePath(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	nodeId, err := database.StringToNodeID(idToDelete)
+	nodeUUID, err := database.StringToNodeID(idToDelete)
 
 	if err != nil {
-		Done(w, http.StatusBadRequest, "Invalid ID.")
+		Done(w, http.StatusBadRequest, "invalid ID")
 		return
 	}
 
-	if nodes, err := this.Db.DeleteNode(nodeId); err != nil {
-		Done(w, http.StatusInternalServerError, "An unknown error happened while trying to delete the node.")
-		return
-	} else {
+	var deleted []database.NodeTable
 
-		for _, node := range nodes {
-			os.Remove(node.Path)
+	err = this.SqliteDb.DeleteNodeByUUID(r.Context(), this.SqliteDb.Sqlx(), nodeUUID, &deleted)
+
+	if err != nil {
+		Done(w, http.StatusInternalServerError, "error while deleting node")
+		return
+	}
+
+	for _, node := range deleted {
+
+		if node.Path != "" {
+
+			err := os.Remove(node.Path)
+
+			log.Info().Err(err).Str("path", node.Path).Msg("deleting file")
 		}
 	}
 

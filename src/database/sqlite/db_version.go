@@ -16,7 +16,7 @@ func (db *SqliteDatabase) GetVersion(ctx context.Context) (database.Version, err
 
 	query := `SELECT VERSION FROM TTSU_VERSION LIMIT 1`
 
-	err := db.GetContext(ctx, &tbl, query)
+	err := db.DB.GetContext(ctx, &tbl, query)
 
 	if err != nil {
 
