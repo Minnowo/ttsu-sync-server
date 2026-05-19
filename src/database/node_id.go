@@ -8,6 +8,17 @@ import (
 	"fmt"
 )
 
+var (
+	ErrFileIDInvalid = fmt.Errorf("The file ID is invalid")
+)
+var (
+	rootNodeID = NodeID{}
+)
+
+func GetRootID() NodeID {
+	return rootNodeID
+}
+
 const NodeIDSize = 16
 const NodeIDStringSize = NodeIDSize * 2
 
@@ -85,7 +96,7 @@ func (id *NodeID) FromString(hexStr string) error {
 func StringToNodeID(hexStr string) (NodeID, error) {
 
 	if hexStr == "root" {
-		return GetRootID(), nil
+		return rootNodeID, nil
 	}
 
 	var id NodeID
