@@ -4,10 +4,379 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ttsu Sync</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+        background: #16181d;
+        color: #e6e6e6;
+        font: 16px system-ui, sans-serif;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 28rem;
+        background: #22252b;
+        border-radius: 0.75rem;
+        padding: 2rem;
+      }
+
+      h1 {
+        margin-top: 0;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 0.4rem;
+      }
+
+      input {
+        width: 100%;
+        padding: 0.6rem 0.8rem;
+        margin-bottom: 1.2rem;
+        background: #16181d;
+        color: #e6e6e6;
+        border: 1px solid #444;
+        border-radius: 0.5rem;
+        font-size: 1rem;
+      }
+
+      button {
+        padding: 0.6rem 1rem;
+        border-radius: 0.5rem;
+        border: 1px solid #444;
+        background: #2f74e0;
+        color: #fff;
+        font-size: 1rem;
+        cursor: pointer;
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      button.secondary,
+      button.danger {
+        background: transparent;
+        color: #e6e6e6;
+      }
+
+      button.danger {
+        color: #ff8080;
+        border-color: #663333;
+      }
+
+      #generate-btn {
+        width: 100%;
+      }
+
+      .error {
+        color: #ff8080;
+        margin: 0.8rem 0;
+      }
+
+      .muted {
+        color: #999;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      code {
+        display: block;
+        word-break: break-all;
+        background: #16181d;
+        border-radius: 0.5rem;
+        padding: 1rem;
+        margin-bottom: 0.8rem;
+      }
+
+      .key-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        border: 1px solid #333;
+        border-radius: 0.5rem;
+        padding: 0.8rem;
+        margin-bottom: 0.6rem;
+      }
+    </style>
   </head>
-  <body class="bg-gray-50 min-h-screen">
-    <div id="app"></div>
-    <script src="/js/ttsu.js"></script>
+  <body>
+    <div id="login-view" class="card">
+      <h1>Sign in</h1>
+      <form id="login-form">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" required autocomplete="username" />
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password" />
+        <p id="login-error" class="error hidden"></p>
+        <button type="submit">Sign in</button>
+      </form>
+    </div>
+
+    <div id="dashboard-view" class="card hidden">
+      <h1>API Keys</h1>
+      <form id="generate-form">
+        <label for="key-name">Key name</label>
+        <input id="key-name" name="key-name" type="text" required placeholder="e.g. my-phone" />
+        <button id="generate-btn" type="submit">Generate API Key</button>
+      </form>
+      <div id="key-result" class="hidden">
+        <p class="muted">Your new key (shown once):</p>
+        <code id="key-value"></code>
+        <button id="copy-btn" class="secondary" type="button">Copy</button>
+      </div>
+      <p id="dashboard-error" class="error hidden"></p>
+      <h1>Existing keys</h1>
+      <div id="key-list"></div>
+    </div>
+
+    <script>
+      var loginView = document.getElementById("login-view");
+      var dashboardView = document.getElementById("dashboard-view");
+
+      var loginForm = document.getElementById("login-form");
+      var usernameEl = document.getElementById("username");
+      var passwordEl = document.getElementById("password");
+      var loginErrorEl = document.getElementById("login-error");
+
+      var generateForm = document.getElementById("generate-form");
+      var keyNameEl = document.getElementById("key-name");
+      var generateBtn = document.getElementById("generate-btn");
+      var keyResultEl = document.getElementById("key-result");
+      var keyValueEl = document.getElementById("key-value");
+      var copyBtn = document.getElementById("copy-btn");
+      var dashboardErrorEl = document.getElementById("dashboard-error");
+      var keyListEl = document.getElementById("key-list");
+
+      function showLogin() {
+        dashboardView.classList.add("hidden");
+        loginView.classList.remove("hidden");
+      }
+
+      function showDashboard() {
+        loginView.classList.add("hidden");
+        dashboardView.classList.remove("hidden");
+      }
+
+      async function apiLogin(username, password) {
+        var body = new FormData();
+        body.append("username", username);
+        body.append("password", password);
+        var res = await fetch("/login", { method: "POST", body: body });
+
+        if (!res.ok) {
+          throw new Error("invalid credentials");
+        }
+      }
+
+      async function apiCreateKey(name) {
+        var res = await fetch("/user/key", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name }),
+        });
+
+        if (res.status === 401) {
+          throw new Error("not authenticated");
+        }
+
+        if (res.status === 409) {
+          throw new Error("a key with this name already exists");
+        }
+
+        if (!res.ok) {
+          throw new Error("failed to generate key");
+        }
+
+        var json = await res.json();
+        return json.token;
+      }
+
+      async function apiListKeys() {
+        var res = await fetch("/user/keys");
+
+        if (res.status === 401) {
+          throw new Error("not authenticated");
+        }
+
+        if (!res.ok) {
+          throw new Error("failed to load keys");
+        }
+
+        return await res.json();
+      }
+
+      async function apiRevokeKey(name) {
+        var res = await fetch("/user/key/revoke", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name }),
+        });
+
+        if (res.status === 401) {
+          throw new Error("not authenticated");
+        }
+
+        if (!res.ok) {
+          throw new Error("failed to revoke key");
+        }
+      }
+
+      function renderKeyRow(key) {
+        var row = document.createElement("div");
+        row.className = "key-row";
+
+        var info = document.createElement("div");
+
+        var name = document.createElement("div");
+        name.textContent = key.name;
+        info.appendChild(name);
+
+        var created = document.createElement("div");
+        created.className = "muted";
+        created.textContent = new Date(key.created).toLocaleString();
+        info.appendChild(created);
+
+        row.appendChild(info);
+
+        var revokeBtn = document.createElement("button");
+        revokeBtn.className = "danger";
+        revokeBtn.type = "button";
+        revokeBtn.textContent = "Revoke";
+        revokeBtn.addEventListener("click", async function () {
+          if (!window.confirm('Revoke key "' + key.name + '"? This cannot be undone.')) {
+            return;
+          }
+
+          revokeBtn.disabled = true;
+
+          try {
+            await apiRevokeKey(key.name);
+            await refreshKeyList();
+          } catch (err) {
+            if (err.message === "not authenticated") {
+              showLogin();
+              return;
+            }
+
+            dashboardErrorEl.textContent = "Failed to revoke key. Please try again.";
+            dashboardErrorEl.classList.remove("hidden");
+            revokeBtn.disabled = false;
+          }
+        });
+        row.appendChild(revokeBtn);
+
+        return row;
+      }
+
+      function renderKeyList(keys) {
+        keyListEl.replaceChildren();
+
+        if (keys.length === 0) {
+          var emptyEl = document.createElement("p");
+          emptyEl.className = "muted";
+          emptyEl.textContent = "No API keys yet.";
+          keyListEl.appendChild(emptyEl);
+          return;
+        }
+
+        for (var i = 0; i < keys.length; i++) {
+          keyListEl.appendChild(renderKeyRow(keys[i]));
+        }
+      }
+
+      async function refreshKeyList() {
+        var keys;
+
+        try {
+          keys = await apiListKeys();
+        } catch (err) {
+          if (err.message === "not authenticated") {
+            showLogin();
+            return;
+          }
+
+          keyListEl.replaceChildren();
+          var errEl = document.createElement("p");
+          errEl.className = "error";
+          errEl.textContent = "Failed to load keys.";
+          keyListEl.appendChild(errEl);
+          return;
+        }
+
+        renderKeyList(keys);
+      }
+
+      loginForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        loginErrorEl.classList.add("hidden");
+
+        var submitBtn = loginForm.querySelector("button[type=submit]");
+        submitBtn.disabled = true;
+
+        try {
+          await apiLogin(usernameEl.value, passwordEl.value);
+          showDashboard();
+          await refreshKeyList();
+        } catch (err) {
+          loginErrorEl.textContent = "Invalid username or password.";
+          loginErrorEl.classList.remove("hidden");
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+
+      generateForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        dashboardErrorEl.classList.add("hidden");
+        keyResultEl.classList.add("hidden");
+        generateBtn.disabled = true;
+
+        try {
+          var token = await apiCreateKey(keyNameEl.value.trim());
+          keyValueEl.textContent = token;
+          keyResultEl.classList.remove("hidden");
+          keyNameEl.value = "";
+          await refreshKeyList();
+        } catch (err) {
+          if (err.message === "not authenticated") {
+            showLogin();
+            return;
+          }
+
+          dashboardErrorEl.textContent = err.message || "Failed to generate key. Please try again.";
+          dashboardErrorEl.classList.remove("hidden");
+        } finally {
+          generateBtn.disabled = false;
+        }
+      });
+
+      copyBtn.addEventListener("click", function () {
+        navigator.clipboard.writeText(keyValueEl.textContent || "");
+        copyBtn.textContent = "Copied!";
+        setTimeout(function () {
+          copyBtn.textContent = "Copy";
+        }, 2000);
+      });
+
+      // if a session cookie is already valid, skip straight to the dashboard
+      apiListKeys()
+        .then(function (keys) {
+          showDashboard();
+          renderKeyList(keys);
+        })
+        .catch(function () {
+          showLogin();
+        });
+    </script>
   </body>
 </html>

@@ -9,7 +9,8 @@ import (
 )
 
 var (
-	SQLiteErrorNoSuchTable SQLiteErrorCode = "no such table"
+	SQLiteErrorNoSuchTable      SQLiteErrorCode = "no such table"
+	SQLiteErrorConstraintUnique SQLiteErrorCode = "UNIQUE constraint failed"
 )
 
 func (e SQLiteErrorCode) Is(err error) bool {

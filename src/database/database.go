@@ -80,11 +80,20 @@ type DB interface {
 	// Returns an error if there are no rows found.
 	LoadUserByName(ctx context.Context, tx sqlx.Queryable, name string, user *UserTable) error
 
-	// AddUserKey inserts a new API key for the given user.
+	// AddUserKey inserts a new named API key for the given user. Fails if the
+	// user already has a key with the same name.
 	AddUserKey(ctx context.Context, tx sqlx.Queryable, key *UserKeyTable) error
 
 	// HasUserKey reports whether the given token belongs to the given user.
 	HasUserKey(ctx context.Context, tx sqlx.Queryable, userID int64, token []byte) (bool, error)
+
+	// ListUserKeys loads a summary (name + created, excluding the token itself)
+	// of all API keys belonging to the given user, newest first.
+	ListUserKeys(ctx context.Context, tx sqlx.Queryable, userID int64, keys *[]UserKeyInfo) error
+
+	// DeleteUserKeyByName revokes the API key with the given name, scoped to the
+	// given user. Returns the number of rows deleted (0 or 1).
+	DeleteUserKeyByName(ctx context.Context, tx sqlx.Queryable, userID int64, name string) (int64, error)
 }
 
 type SQLxDB struct {

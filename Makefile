@@ -13,7 +13,6 @@ TAGS    := netgo osusergo
 
 SITE_SRC := ./main.go
 SITE_DST := ./main.o
-UI_DIR   := ./src/ui/client
 
 format:
 	gofmt -w -s .
@@ -41,10 +40,7 @@ build-site-windows:
 		-o $(SITE_DST).exe \
 		$(SITE_SRC)
 
-build-ui:
-	cd $(UI_DIR) && npm run build
-
-run: format build-ui
+run: format
 	LOG_LEVEL=debug go run $(SITE_SRC) run
 
 

@@ -11,6 +11,7 @@ import (
 var sqliteUpMigrations = []database.Migration{
 	database.NewMigration(database.VERSION_NONE, 1, migrateNoneTo1),
 	database.NewMigration(1, 2, migrate1To2),
+	database.NewMigration(2, 3, migrate2To3),
 }
 
 func GetMigrationMaxVersion() database.Version {
@@ -125,6 +126,25 @@ func migrate1To2(ctx context.Context, db database.DB, toVersion database.Version
 			);
 
 			CREATE INDEX IDX_TTSU_USERKEY_ID ON TTSU_USER_KEY(USER_ID, TOKEN);
+		`)
+
+		if err != nil {
+			return err
+		}
+
+		return SetVersion(ctx, db, toVersion)
+	})
+}
+
+func migrate2To3(ctx context.Context, db database.DB, toVersion database.Version, migrateUp bool) error {
+
+	return db.Transact(ctx, func(ctx context.Context, db sqlx.Queryable) error {
+
+		_, err := db.Exec(`
+			ALTER TABLE TTSU_USER_KEY ADD COLUMN NAME TEXT NOT NULL DEFAULT '';
+
+			-- names only need to be unique per user, so keys can be revoked by name
+			CREATE UNIQUE INDEX IDX_TTSU_USERKEY_NAME ON TTSU_USER_KEY(USER_ID, NAME);
 		`)
 
 		if err != nil {

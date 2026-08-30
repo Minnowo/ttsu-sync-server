@@ -28,5 +28,12 @@ type NodeTable struct {
 type UserKeyTable struct {
 	ID      int64     `db:"id"`
 	Token   []byte    `db:"token"`
+	Name    string    `db:"name"`
 	Created time.Time `db:"created"`
+}
+
+// UserKeyInfo is a summary of an API key.
+type UserKeyInfo struct {
+	Name    string    `db:"name" json:"name"`
+	Created time.Time `db:"created" json:"created"`
 }
