@@ -1,0 +1,13 @@
+.git
+data/
+tmp/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.exe
+*.test
+main.o
+Dockerfile
+.dockerignore
+README.md

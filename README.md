@@ -47,6 +47,28 @@ The server logs a warning on startup if `--hmac-secret`/`TTSU_HMAC_SECRET` is le
 ./main.o run --host 0.0.0.0 --port 8080 --hmac-secret "$(openssl rand -hex 32)"
 ```
 
+## Docker
+
+To build and run the image:
+```sh
+# build the image
+docker build -t ttsu-sync-server .
+
+# make the data folder so it has correct permissions
+mkdir ./data
+chown 65532:65532 -R ./data
+
+# create your user
+docker run --rm -it -v ./data:/data ttsu-sync-server create-user -u yourName -p yourPassword
+
+# run the server
+docker run --name ttsu-sync-server -d \
+  -p 8080:8080 \
+  -v ./data:/data \
+  -e TTSU_HMAC_SECRET="$(openssl rand -hex 32)" \
+  ttsu-sync-server run
+```
+
 ## Create a user + API key
 
 1. Create an account:
