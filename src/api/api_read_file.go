@@ -13,6 +13,13 @@ import (
 
 func (this *TsuApi) ReadFileData(w http.ResponseWriter, r *http.Request) {
 
+	userID, ok := UserIDFromContext(r.Context())
+
+	if !ok {
+		Unauthorized(w)
+		return
+	}
+
 	vars := mux.Vars(r)
 
 	fileId, ok := vars["fileId"]
@@ -31,7 +38,7 @@ func (this *TsuApi) ReadFileData(w http.ResponseWriter, r *http.Request) {
 
 	var node database.NodeTable
 
-	err = this.SqliteDb.LoadNodeByID(r.Context(), this.SqliteDb.Sqlx(), fileID, &node)
+	err = this.SqliteDb.LoadNodeByID(r.Context(), this.SqliteDb.Sqlx(), userID, fileID, &node)
 
 	if err != nil {
 

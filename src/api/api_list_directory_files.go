@@ -11,6 +11,13 @@ import (
 
 func (this *TsuApi) ListDirectoryFiles(w http.ResponseWriter, r *http.Request) {
 
+	userID, ok := UserIDFromContext(r.Context())
+
+	if !ok {
+		Unauthorized(w)
+		return
+	}
+
 	vars := mux.Vars(r)
 
 	folderId, ok := vars["folderId"]
@@ -38,14 +45,14 @@ func (this *TsuApi) ListDirectoryFiles(w http.ResponseWriter, r *http.Request) {
 
 			var folder database.NodeTable
 
-			if err := this.SqliteDb.LoadNodeByID(ctx, tx, folderID, &folder); err != nil {
+			if err := this.SqliteDb.LoadNodeByID(ctx, tx, userID, folderID, &folder); err != nil {
 				return err
 			}
 
 			parentID = &folder.ID
 		}
 
-		return this.SqliteDb.LoadChildNodes(ctx, tx, parentID, &children)
+		return this.SqliteDb.LoadChildNodes(ctx, tx, userID, parentID, &children)
 	})
 
 	if err != nil {

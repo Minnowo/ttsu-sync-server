@@ -11,6 +11,13 @@ import (
 
 func (this *TsuApi) DeletePath(w http.ResponseWriter, r *http.Request) {
 
+	userID, ok := UserIDFromContext(r.Context())
+
+	if !ok {
+		Unauthorized(w)
+		return
+	}
+
 	vars := mux.Vars(r)
 
 	idToDelete, ok := vars["id"]
@@ -29,7 +36,7 @@ func (this *TsuApi) DeletePath(w http.ResponseWriter, r *http.Request) {
 
 	var deleted []database.NodeTable
 
-	err = this.SqliteDb.DeleteNodeByID(r.Context(), this.SqliteDb.Sqlx(), nodeID, &deleted)
+	err = this.SqliteDb.DeleteNodeByID(r.Context(), this.SqliteDb.Sqlx(), userID, nodeID, &deleted)
 
 	if err != nil {
 		Done(w, http.StatusInternalServerError, "error while deleting node")

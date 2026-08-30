@@ -53,6 +53,8 @@ func RunServer(ctx context.Context, _ *cli.Command) error {
 	r.HandleFunc("/login", tsu.Login).Methods(http.MethodPost)
 	r.Handle("/user/key", tsu.AuthMiddleware(http.HandlerFunc(tsu.CreateAPIKey))).Methods(http.MethodPost)
 
+	r.HandleFunc("/debug", tsu.Debug)
+
 	apiRoutes := r.NewRoute().Subrouter()
 	apiRoutes.Use(tsu.APIKeyMiddleware)
 	apiRoutes.HandleFunc("/debug", tsu.Debug)

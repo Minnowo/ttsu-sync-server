@@ -62,16 +62,16 @@ type DB interface {
 	EnsureFolder(ctx context.Context, tx sqlx.Queryable, node *NodeTable) error
 
 	// LoadNodeByID loads the node with the given ID into node.
-	LoadNodeByID(ctx context.Context, tx sqlx.Queryable, id int64, node *NodeTable) error
+	LoadNodeByID(ctx context.Context, tx sqlx.Queryable, userId, id int64, node *NodeTable) error
 
 	// DeleteNodeByID deletes the node with the given ID and all its descendants.
 	// If deleted is non-nil, it is populated with the removed rows so the caller
 	// can clean up associated files on disk. Pass nil to skip building the list.
-	DeleteNodeByID(ctx context.Context, tx sqlx.Queryable, id int64, deleted *[]NodeTable) error
+	DeleteNodeByID(ctx context.Context, tx sqlx.Queryable, userId, id int64, deleted *[]NodeTable) error
 
 	// LoadChildNodes loads the direct children of the given parent into nodes,
 	// sorted by name descending. Pass nil parentID to list root-level nodes.
-	LoadChildNodes(ctx context.Context, tx sqlx.Queryable, parentID *int64, nodes *[]NodeTable) error
+	LoadChildNodes(ctx context.Context, tx sqlx.Queryable, userId int64, parentID *int64, nodes *[]NodeTable) error
 
 	// UpdateNode updates the NAME and PATH of the node with the given ID.
 	UpdateNode(ctx context.Context, tx sqlx.Queryable, node *NodeTable) error

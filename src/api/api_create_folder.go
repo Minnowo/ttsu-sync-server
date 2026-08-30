@@ -19,6 +19,13 @@ type CreateFolderResponse struct {
 
 func (this *TsuApi) CreateFolder(w http.ResponseWriter, r *http.Request) {
 
+	userID, ok := UserIDFromContext(r.Context())
+
+	if !ok {
+		Unauthorized(w)
+		return
+	}
+
 	var payload struct {
 		Name     string `json:"name"`
 		Parent   string `json:"parent"`
@@ -41,7 +48,7 @@ func (this *TsuApi) CreateFolder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	node := &database.NodeTable{
-		UserID: 1, // TODO: resolve from auth context once user management is wired up
+		UserID: userID,
 		Name:   payload.Name,
 	}
 
@@ -53,7 +60,7 @@ func (this *TsuApi) CreateFolder(w http.ResponseWriter, r *http.Request) {
 
 			var parent database.NodeTable
 
-			if err := this.SqliteDb.LoadNodeByID(ctx, tx, parentID, &parent); err != nil {
+			if err := this.SqliteDb.LoadNodeByID(ctx, tx, userID, parentID, &parent); err != nil {
 				return err
 			}
 

@@ -34,21 +34,21 @@ func (db *SqliteDatabase) EnsureFolder(ctx context.Context, tx sqlx.Queryable, n
 		}
 
 		return tx.GetContext(ctx, node,
-			`SELECT ID, USER_ID, PARENT_ID, NAME, PATH FROM TTSU_NODES WHERE PARENT_ID IS ? AND NAME = ?`,
-			node.ParentID, node.Name,
+			`SELECT ID, USER_ID, PARENT_ID, NAME, PATH FROM TTSU_NODES WHERE USER_ID = ? AND PARENT_ID IS ? AND NAME = ?`,
+			node.UserID, node.ParentID, node.Name,
 		)
 	})
 }
 
-func (db *SqliteDatabase) LoadNodeByID(ctx context.Context, tx sqlx.Queryable, id int64, node *database.NodeTable) error {
+func (db *SqliteDatabase) LoadNodeByID(ctx context.Context, tx sqlx.Queryable, userID, id int64, node *database.NodeTable) error {
 
 	return tx.GetContext(ctx, node,
-		`SELECT ID, USER_ID, PARENT_ID, NAME, PATH FROM TTSU_NODES WHERE ID = ?`,
-		id,
+		`SELECT ID, USER_ID, PARENT_ID, NAME, PATH FROM TTSU_NODES WHERE USER_ID = ? AND ID = ?`,
+		userID, id,
 	)
 }
 
-func (db *SqliteDatabase) DeleteNodeByID(ctx context.Context, tx sqlx.Queryable, id int64, deleted *[]database.NodeTable) error {
+func (db *SqliteDatabase) DeleteNodeByID(ctx context.Context, tx sqlx.Queryable, userID, id int64, deleted *[]database.NodeTable) error {
 
 	return sqlx.TransactContext(ctx, tx, func(ctx context.Context, tx sqlx.Queryable) error {
 
@@ -57,13 +57,13 @@ func (db *SqliteDatabase) DeleteNodeByID(ctx context.Context, tx sqlx.Queryable,
 			err := tx.SelectContext(ctx, deleted, `
 			WITH RECURSIVE descendants AS (
 				SELECT ID, USER_ID, PARENT_ID, NAME, PATH
-				FROM TTSU_NODES WHERE ID = ?
+				FROM TTSU_NODES WHERE USER_ID = ? AND ID = ?
 				UNION ALL
 				SELECT n.ID, n.USER_ID, n.PARENT_ID, n.NAME, n.PATH
-				FROM TTSU_NODES n INNER JOIN descendants d ON n.PARENT_ID = d.ID
+				FROM TTSU_NODES n INNER JOIN descendants d ON n.PARENT_ID = d.ID AND n.USER_ID = ?
 			)
 			SELECT ID, USER_ID, PARENT_ID, NAME, PATH FROM descendants
-			`, id)
+			`, userID, id, userID)
 
 			if err != nil {
 				return err
@@ -71,21 +71,21 @@ func (db *SqliteDatabase) DeleteNodeByID(ctx context.Context, tx sqlx.Queryable,
 		}
 
 		_, err := tx.ExecContext(ctx,
-			`DELETE FROM TTSU_NODES WHERE ID = ?`,
-			id,
+			`DELETE FROM TTSU_NODES WHERE USER_ID = ? AND ID = ?`,
+			userID, id,
 		)
 
 		return err
 	})
 }
 
-func (db *SqliteDatabase) LoadChildNodes(ctx context.Context, tx sqlx.Queryable, parentID *int64, nodes *[]database.NodeTable) error {
+func (db *SqliteDatabase) LoadChildNodes(ctx context.Context, tx sqlx.Queryable, userID int64, parentID *int64, nodes *[]database.NodeTable) error {
 
 	return tx.SelectContext(ctx, nodes, `
 		SELECT ID, USER_ID, PARENT_ID, NAME, PATH
-		FROM TTSU_NODES WHERE PARENT_ID IS ?
+		FROM TTSU_NODES WHERE USER_ID = ? AND PARENT_ID IS ?
 		ORDER BY NAME DESC
-	`, parentID)
+	`, userID, parentID)
 }
 
 func (db *SqliteDatabase) UpdateNode(ctx context.Context, tx sqlx.Queryable, node *database.NodeTable) error {
