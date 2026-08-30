@@ -11,8 +11,13 @@ on:
 
 jobs:
 
-  build:
+  test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cgo: [ "0", "1" ]
+    env:
+      CGO_ENABLED: ${{ matrix.cgo }}
     steps:
     - uses: actions/checkout@v4
 
