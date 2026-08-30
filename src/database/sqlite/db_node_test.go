@@ -145,7 +145,7 @@ func TestLoadNodeByID(t *testing.T) {
 	require.NoError(t, db.EnsureFolder(t.Context(), db.Sqlx(), node))
 
 	loaded := &database.NodeTable{}
-	err := db.LoadNodeByID(t.Context(), db.Sqlx(), node.ID, loaded)
+	err := db.LoadNodeByID(t.Context(), db.Sqlx(), user.ID, node.ID, loaded)
 	require.NoError(t, err)
 
 	assert.Equal(t, node.ID, loaded.ID)
@@ -156,7 +156,7 @@ func TestLoadNodeByID_NotFound(t *testing.T) {
 
 	db := setupTestDB(t)
 
-	err := db.LoadNodeByID(t.Context(), db.Sqlx(), 2349234293, &database.NodeTable{})
+	err := db.LoadNodeByID(t.Context(), db.Sqlx(), 999, 2349234293, &database.NodeTable{})
 	assert.Error(t, err)
 }
 
@@ -168,10 +168,10 @@ func TestDeleteNodeByID(t *testing.T) {
 	node := &database.NodeTable{UserID: user.ID, Name: "folder"}
 	require.NoError(t, db.EnsureFolder(t.Context(), db.Sqlx(), node))
 
-	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), node.ID, nil)
+	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), user.ID, node.ID, nil)
 	require.NoError(t, err)
 
-	err = db.LoadNodeByID(t.Context(), db.Sqlx(), node.ID, &database.NodeTable{})
+	err = db.LoadNodeByID(t.Context(), db.Sqlx(), user.ID, node.ID, &database.NodeTable{})
 	assert.Error(t, err, "node should no longer exist after deletion")
 }
 
@@ -184,7 +184,7 @@ func TestDeleteNodeByID_PopulatesDeletedSlice(t *testing.T) {
 	require.NoError(t, db.AddNode(t.Context(), db.Sqlx(), node))
 
 	var deleted []database.NodeTable
-	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), node.ID, &deleted)
+	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), user.ID, node.ID, &deleted)
 	require.NoError(t, err)
 
 	require.Len(t, deleted, 1)
@@ -201,7 +201,7 @@ func TestDeleteNodeByID_NilDeletedSlice(t *testing.T) {
 	node := &database.NodeTable{UserID: user.ID, Name: "folder"}
 	require.NoError(t, db.EnsureFolder(t.Context(), db.Sqlx(), node))
 
-	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), node.ID, nil)
+	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), user.ID, node.ID, nil)
 	require.NoError(t, err)
 }
 
@@ -209,7 +209,7 @@ func TestDeleteNodeByID_NotFound(t *testing.T) {
 
 	db := setupTestDB(t)
 
-	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), 45345, nil)
+	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), 999, 45345, nil)
 	assert.NoError(t, err)
 }
 
@@ -227,7 +227,7 @@ func TestDeleteNodeByID_WithChildren_PopulatesAllDescendants(t *testing.T) {
 	require.NoError(t, db.AddNode(t.Context(), db.Sqlx(), child2))
 
 	var deleted []database.NodeTable
-	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), parent.ID, &deleted)
+	err := db.DeleteNodeByID(t.Context(), db.Sqlx(), user.ID, parent.ID, &deleted)
 	require.NoError(t, err)
 
 	assert.Len(t, deleted, 3)
@@ -252,7 +252,7 @@ func TestLoadChildNodes_RootLevel(t *testing.T) {
 	require.NoError(t, db.EnsureFolder(t.Context(), db.Sqlx(), b))
 
 	var children []database.NodeTable
-	err := db.LoadChildNodes(t.Context(), db.Sqlx(), nil, &children)
+	err := db.LoadChildNodes(t.Context(), db.Sqlx(), user.ID, nil, &children)
 	require.NoError(t, err)
 
 	require.Len(t, children, 2)
@@ -274,7 +274,7 @@ func TestLoadChildNodes_WithParent(t *testing.T) {
 	require.NoError(t, db.EnsureFolder(t.Context(), db.Sqlx(), child2))
 
 	var children []database.NodeTable
-	err := db.LoadChildNodes(t.Context(), db.Sqlx(), &parent.ID, &children)
+	err := db.LoadChildNodes(t.Context(), db.Sqlx(), user.ID, &parent.ID, &children)
 	require.NoError(t, err)
 
 	require.Len(t, children, 2)
@@ -297,7 +297,7 @@ func TestLoadChildNodes_DoesNotReturnGrandchildren(t *testing.T) {
 	require.NoError(t, db.EnsureFolder(t.Context(), db.Sqlx(), grandchild))
 
 	var children []database.NodeTable
-	err := db.LoadChildNodes(t.Context(), db.Sqlx(), &parent.ID, &children)
+	err := db.LoadChildNodes(t.Context(), db.Sqlx(), user.ID, &parent.ID, &children)
 	require.NoError(t, err)
 
 	require.Len(t, children, 1)
@@ -313,7 +313,7 @@ func TestLoadChildNodes_EmptyFolder(t *testing.T) {
 	require.NoError(t, db.EnsureFolder(t.Context(), db.Sqlx(), parent))
 
 	var children []database.NodeTable
-	err := db.LoadChildNodes(t.Context(), db.Sqlx(), &parent.ID, &children)
+	err := db.LoadChildNodes(t.Context(), db.Sqlx(), user.ID, &parent.ID, &children)
 	require.NoError(t, err)
 
 	assert.Empty(t, children)
@@ -332,7 +332,7 @@ func TestUpdateNode_Name(t *testing.T) {
 	require.NoError(t, err)
 
 	var loaded database.NodeTable
-	require.NoError(t, db.LoadNodeByID(t.Context(), db.Sqlx(), node.ID, &loaded))
+	require.NoError(t, db.LoadNodeByID(t.Context(), db.Sqlx(), user.ID, node.ID, &loaded))
 	assert.Equal(t, "updated", loaded.Name)
 }
 
@@ -349,7 +349,7 @@ func TestUpdateNode_Path(t *testing.T) {
 	require.NoError(t, err)
 
 	var loaded database.NodeTable
-	require.NoError(t, db.LoadNodeByID(t.Context(), db.Sqlx(), node.ID, &loaded))
+	require.NoError(t, db.LoadNodeByID(t.Context(), db.Sqlx(), user.ID, node.ID, &loaded))
 	assert.Equal(t, "./data/bb/new", loaded.Path)
 }
 
@@ -367,6 +367,6 @@ func TestUpdateNode_DoesNotAffectOtherNodes(t *testing.T) {
 	require.NoError(t, db.UpdateNode(t.Context(), db.Sqlx(), a))
 
 	var loadedB database.NodeTable
-	require.NoError(t, db.LoadNodeByID(t.Context(), db.Sqlx(), b.ID, &loadedB))
+	require.NoError(t, db.LoadNodeByID(t.Context(), db.Sqlx(), user.ID, b.ID, &loadedB))
 	assert.Equal(t, "b", loadedB.Name)
 }
